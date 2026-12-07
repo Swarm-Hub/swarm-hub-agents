@@ -1,8 +1,13 @@
-# CODEOWNERS: this repo is public and every change to it is a release, so the owner reviews every
-# path. Release PRs arrive from release automation; the branch ruleset requires a PR on main.
-*               @luke-swarm-hub
-/.github/       @luke-swarm-hub
-/scripts/       @luke-swarm-hub
-/skills/        @luke-swarm-hub
-/release.json   @luke-swarm-hub
-/CODEOWNERS     @luke-swarm-hub
+# CODEOWNERS: this repository is public, so the owner reviews the paths that decide what is released and what
+# guards a release: the CI workflows, this file, the release pin and its schema, the marketplace listing, the checkers (the neutrality and
+# release validators and their denylist) with their tests, and the secret-scan config. Skill content under skills/
+# merges on green CI (validate, including the neutrality check, and Secret Scan) and a reviewer's SHIP; it reaches
+# customers only when release.json moves, which stays the owner's.
+/.github/              @luke-swarm-hub
+/CODEOWNERS            @luke-swarm-hub
+/release.json          @luke-swarm-hub
+/release.schema.json   @luke-swarm-hub
+/scripts/              @luke-swarm-hub
+/tests/                @luke-swarm-hub
+/.gitleaks.toml        @luke-swarm-hub
+/.claude-plugin/       @luke-swarm-hub
