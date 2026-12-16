@@ -1,0 +1,45 @@
+{
+  "teams": [
+    "ACME"
+  ],
+  "projects": {
+    "web": "acme/web",
+    "api": "acme/api"
+  },
+  "repos": [
+    "acme/web",
+    "acme/api"
+  ],
+  "owner": "acme-owner",
+  "owner_gate_labels": [
+    "gate:owner-merge"
+  ],
+  "register": "register.overlaps",
+  "policy": "factory_instructions + factory_settings",
+  "rules": "rules latency view + parked items",
+  "active_states": [
+    "Todo",
+    "In Progress",
+    "In Review",
+    "Awaiting Merge"
+  ],
+  "state_order": [
+    "Backlog",
+    "Todo",
+    "In Progress",
+    "In Review",
+    "Awaiting Merge",
+    "Done",
+    "Canceled"
+  ],
+  "timezone": "America/New_York",
+  "name": "acme",
+  "incidents": "linear label incident",
+  "fleet": {
+    "seats": "fleet tool seat roster + quota",
+    "routing": "fleet tool routing decisions",
+    "notices": "fleet tool notices",
+    "why_not_routed": "fleet tool why-not-routed record",
+    "class": "fleet tool card class reader <KEY>"
+  }
+}

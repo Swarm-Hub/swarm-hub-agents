@@ -1,0 +1,21 @@
+{
+  "contract": "1.3",
+  "tools": ["action_run", "get", "list", "register_overlaps", "register_projects"],
+  "kinds": ["get:work", "list:options", "list:prs", "list:work"],
+  "actions": [
+    "options.teams",
+    "register.overlaps",
+    "work_item.comment.add",
+    "work_item.item.assign",
+    "work_item.item.close",
+    "work_item.item.edit",
+    "work_item.item.file",
+    "work_item.item.move",
+    "work_item.relation.add"
+  ],
+  "direct": [
+    "Tracker labels: work_item.item.file takes state, labels, repo and project by name for a Linear team; a team whose tracker takes none gets a Labels: line in the description",
+    "Project policy (spec framework, gate mode, standards): no contract read yet; MCP mode says 'Project policy not read'",
+    "Prose-hold check: ops/prose_hold.py from a factory checkout, when the agent can run it"
+  ]
+}

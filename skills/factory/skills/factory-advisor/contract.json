@@ -1,0 +1,15 @@
+{
+  "contract": "1.4",
+  "tools": ["action_run", "get", "list"],
+  "kinds": [
+    "get:prs",
+    "get:work",
+    "list:advisor_pack",
+    "list:advisor_proposals",
+    "list:flow_health"
+  ],
+  "actions": ["advisor.pack.get", "advisor.proposal.record", "advisor.proposals.list"],
+  "direct": [
+    "Chosen evidence apps: none until the platform offers them to the advisor; the procedure says none chosen"
+  ]
+}

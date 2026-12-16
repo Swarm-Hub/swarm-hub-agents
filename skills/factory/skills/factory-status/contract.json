@@ -1,0 +1,24 @@
+{
+  "contract": "1.3",
+  "tools": ["get", "list", "register_overlaps", "workspace_overview"],
+  "kinds": [
+    "get:prs",
+    "get:work",
+    "list:approvals",
+    "list:flow_health",
+    "list:incidents",
+    "list:prs",
+    "list:questions",
+    "list:quota",
+    "list:routing",
+    "list:stuck_cards",
+    "list:stuck_runs",
+    "list:verdicts",
+    "list:work"
+  ],
+  "actions": [],
+  "direct": [
+    "Project gate mode: no contract read yet; MCP mode names it under Not read",
+    "Rule speed: no contract read yet; MCP mode names it under Not read"
+  ]
+}

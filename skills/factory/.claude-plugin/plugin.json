@@ -1,0 +1,17 @@
+{
+  "name": "factory",
+  "version": "0.17.0",
+  "description": "Needs the platform MCP: the plugin declares that server itself (.platform_mcp.json), set to the hosted platform's portal by default, so after install only the sign-in is left (/mcp, choose platform, Authenticate). The factory pack, for people who work in a factory: the /factory front door and factory-intake, factory-spec, factory-status, factory-troubleshoot and factory-architect, installed together as one plugin, with factory-advisor, the advisor run's procedure for one factory (started by the run, never by /factory; 0.17.0). factory-publish moved to the workspace pack in 0.12.0. Its five factory skills use only the platform MCP; their direct mode is the platform pack's (factory-direct). It is the one pack that declares the platform MCP, so a person with the workspace pack too has one entry. Registered in LiteLLM's Claude Code marketplace as a git-subdir plugin rooted at this folder and listed in this repo's .claude-plugin/marketplace.json (the claude.ai organisation catalog); granted per virtual key (SWC-6012).",
+  "author": { "name": "Swarm Hub", "url": "https://github.com/Swarm-Hub/swarm-group-agents" },
+  "skills": ["./skills"],
+  "mcpServers": "./.platform_mcp.json",
+  "userConfig": {
+    "PLATFORM_URL": {
+      "type": "string",
+      "title": "Platform portal address",
+      "description": "The portal address you sign in to. It comes set to the hosted platform; change it only if your organisation runs its own instance (for example https://portal.example.com). The factory skills connect to its /api/mcp path; after install, run /mcp, choose platform and sign in.",
+      "default": "https://app.swarm-hub.ai",
+      "required": false
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "settings": {"teams": ["ACME"], "repos": ["acme/web", "acme/api"], "owner": "alice", "owner_gate_labels": ["owner-merge"], "timezone": "America/New_York", "name": "acme", "incidents": "linear label incident"},
+  "generated_at": "2026-10-10T13:45:00Z",
+  "cards": [
+    {"id": "ACME-101", "title": "Checkout button misaligned on mobile", "state": "Todo", "state_type": "unstarted", "delegate": null, "labels": ["bug"], "updated_at": "2026-10-10T12:00:00Z"},
+    {"id": "ACME-102", "title": "Rate-limit the login endpoint", "state": "In Progress", "state_type": "started", "delegate": "bob", "labels": [], "updated_at": "2026-10-10T11:30:00Z"},
+    {"id": "ACME-103", "title": "Migrate invoices to the new ledger", "state": "In Progress", "state_type": "started", "delegate": "carol", "labels": [], "updated_at": "2026-10-08T14:00:00Z"},
+    {"id": "ACME-104", "title": "Choose an error-tracking vendor", "state": "Backlog", "state_type": "backlog", "delegate": null, "labels": ["needs:owner"], "updated_at": "2026-10-09T16:00:00Z"},
+    {"id": "ACME-105", "title": "Split the API into two services?", "state": "Backlog", "state_type": "backlog", "delegate": null, "labels": ["needs:architect"], "updated_at": "2026-10-10T09:15:00Z"},
+    {"id": "ACME-106", "title": "Password reset emails", "state": "In Review", "state_type": "started", "delegate": "dan", "labels": [], "updated_at": "2026-10-10T13:00:00Z"},
+    {"id": "ACME-107", "title": "Billing webhook retries", "state": "In Review", "state_type": "started", "delegate": "bob", "labels": ["owner-merge"], "updated_at": "2026-10-10T10:00:00Z"},
+    {"id": "ACME-108", "title": "Dark mode toggle", "state": "Done", "state_type": "completed", "delegate": "carol", "labels": [], "updated_at": "2026-10-10T08:20:00Z"},
+    {"id": "ACME-109", "title": "Old duplicate of ACME-104", "state": "Canceled", "state_type": "canceled", "delegate": null, "labels": ["needs:owner"], "updated_at": "2026-10-10T07:00:00Z"},
+    {"id": "ACME-110", "title": "Legacy export", "state": "Done", "state_type": "completed", "delegate": "dan", "labels": [], "updated_at": "2026-10-01T10:00:00Z"}
+  ],
+  "prs": [
+    {"repo": "acme/web", "number": 311, "title": "Password reset emails", "state": "open", "draft": false, "card": "ACME-106", "labels": [], "review_requests": ["alice"], "updated_at": "2026-10-10T13:00:00Z"},
+    {"repo": "acme/api", "number": 87, "title": "Billing webhook retries", "state": "open", "draft": false, "card": "ACME-107", "labels": [], "review_requests": ["dan"], "updated_at": "2026-10-10T10:00:00Z"},
+    {"repo": "acme/api", "number": 88, "title": "Rate-limit login", "state": "open", "draft": true, "card": "ACME-102", "labels": [], "review_requests": [], "updated_at": "2026-10-10T11:30:00Z"},
+    {"repo": "acme/web", "number": 309, "title": "Dark mode toggle", "state": "merged", "draft": false, "card": "ACME-108", "labels": [], "review_requests": [], "updated_at": "2026-10-10T08:20:00Z", "merged_at": "2026-10-10T08:15:00Z"},
+    {"repo": "acme/web", "number": 290, "title": "Legacy export", "state": "merged", "draft": false, "card": "ACME-110", "labels": [], "review_requests": [], "updated_at": "2026-10-01T10:00:00Z", "merged_at": "2026-10-01T09:50:00Z"}
+  ],
+  "incidents": [
+    {"id": "ACME-120", "title": "Checkout 5xx spike", "opened_at": "2026-10-10T12:40:00Z"}
+  ]
+}

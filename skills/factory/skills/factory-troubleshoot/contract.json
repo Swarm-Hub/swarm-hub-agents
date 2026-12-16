@@ -1,0 +1,27 @@
+{
+  "contract": "1.3",
+  "tools": ["action_run", "describe_action", "get", "list"],
+  "kinds": [
+    "get:agents",
+    "get:prs",
+    "get:runs",
+    "get:work",
+    "list:approvals",
+    "list:prs",
+    "list:quota",
+    "list:routing",
+    "list:stuck_cards",
+    "list:stuck_runs",
+    "list:verdicts"
+  ],
+  "actions": [
+    "work_item.comment.add",
+    "work_item.decision.answer",
+    "work_item.item.assign",
+    "work_item.item.close",
+    "work_item.item.move"
+  ],
+  "direct": [
+    "Relabelling and re-dispatching: no action on the contract yet; the fix is named with who makes it"
+  ]
+}

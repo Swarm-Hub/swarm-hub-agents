@@ -1,0 +1,42 @@
+{
+  "teams": [
+    "ACME"
+  ],
+  "projects": {
+    "web": "acme/web",
+    "api": "acme/api"
+  },
+  "register": "register.overlaps",
+  "policy": "factory_instructions + factory_settings",
+  "repos": [
+    "acme/web",
+    "acme/api"
+  ],
+  "owner": "acme-owner",
+  "owner_gate_labels": [
+    "gate:owner-merge"
+  ],
+  "closed_states": [
+    "Done",
+    "Canceled",
+    "Duplicate"
+  ],
+  "ship_verdicts": [
+    "SHIP",
+    "SHIP-WITH-NITS",
+    "APPROVED"
+  ],
+  "rework_verdicts": [
+    "REWORK",
+    "CHANGES_REQUESTED"
+  ],
+  "terminal_marker": "<!-- rework-terminal -->",
+  "name": "acme",
+  "fleet": {
+    "seats": "seat roster + quota",
+    "lease": "orchestrator lease",
+    "rails": "routing decisions",
+    "why_not_routed": "router's current why-not-routed record",
+    "class": "card class reader <KEY>"
+  }
+}

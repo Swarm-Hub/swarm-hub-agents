@@ -1,0 +1,18 @@
+Factory status — acme — as of Sat 10 Oct 2026 09:45 EDT
+- cards: Backlog 2 · Todo 1 · In Progress 2 · In Review 2 · Done 1 in 24 h · Canceled 1 in 24 h
+- PRs: 3 open (1 draft) · 2 at the owner's gate · 1 merged in 24 h
+Incidents open:
+- ACME-120 Checkout 5xx spike — open since 08:40
+Waiting on the owner (needs:owner):
+- ACME-104 Choose an error-tracking vendor (Backlog, no delegate) — last update Fri 9 Oct 12:00
+Waiting on the architect (needs:architect):
+- ACME-105 Split the API into two services? (Backlog, no delegate) — last update 05:15
+Stuck (no update for 24 h):
+- ACME-103 Migrate invoices to the new ledger — In Progress 48 h, held by carol
+PRs at the owner's gate:
+- acme/api#87 Billing webhook retries (ACME-107) — waiting 4 h
+- acme/web#311 Password reset emails (ACME-106) — waiting 45 min
+Other open PRs:
+- acme/api#88 Rate-limit login (ACME-102) — draft, updated 07:30
+Merged in the last 24 h:
+- acme/web#309 Dark mode toggle (ACME-108) — 04:15

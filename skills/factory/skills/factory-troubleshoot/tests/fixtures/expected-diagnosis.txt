@@ -1,0 +1,9 @@
+Diagnosis — acme — ACME-42 Retry failed card payments — as of Sat 10 Oct 2026 09:45 EDT
+Waits on: a reviewer — no verdict at head 3f2a1c0 on acme/web#311, ready 9 h
+Evidence:
+- tracker: ACME-42 In Review, delegate bob, labels repo:web, last update 00:40 today
+- forge: acme/web#311 ready, checks green, head 3f2a1c0, no verdict at head, older verdict REWORK at 9e8d7c6 is stale
+Fix (act — a board operation on an existing card; do it and audit it): re-dispatch the review of acme/web#311 at head 3f2a1c0 to a reviewer who did not write it
+Audit: one line in a comment on the card — when, what changed, why, how to undo it
+Not read (diagnosis is partial):
+- rails: no rail read granted to this agent
