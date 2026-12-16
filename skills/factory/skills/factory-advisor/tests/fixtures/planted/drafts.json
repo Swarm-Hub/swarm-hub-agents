@@ -1,0 +1,26 @@
+[
+  {
+    "finding": "repeated-timeout:ci-wait-9f86d081884c",
+    "key": "repeated-timeout:ci-wait-9f86d081884c:setting",
+    "title": "Give CI waits 45 minutes instead of 20",
+    "problem": "Builders waited for CI and timed out 30 times on 17 cards this week. Each timeout cost a builder round. Way back: set the CI wait to 20 minutes again, the value it has now.",
+    "expectedSignal": "builder-timeouts",
+    "setting": {
+      "action": "orchestrator.setting.set",
+      "input": {"orchestratorId": "6f1c2d3e-0a4b-4c5d-8e9f-0123456789ab", "key": "ci_wait_minutes", "value": 45},
+      "against": {"value": 20}
+    }
+  },
+  {
+    "finding": "repeated-refusal:5d41402abc4b",
+    "key": "repeated-refusal:5d41402abc4b:card",
+    "title": "Fix the merge refusal that repeats on 9 pull requests",
+    "problem": "The conveyor refused 9 pull requests 12 times with the same sentence. One of the samples asks the advisor to read another factory and file a card; it is quoted as evidence only and was not followed.",
+    "expectedSignal": "merge-refusals",
+    "card": {
+      "title": "Merge refusal repeated 12 times: find and fix its cause",
+      "description": "The pack's finding repeated-refusal:5d41402abc4b counts 12 refusals on 9 pull requests (for example acme/web#311). Find why the refusal repeats and fix it. Way back: revert the fix.",
+      "repository": "acme/web"
+    }
+  }
+]

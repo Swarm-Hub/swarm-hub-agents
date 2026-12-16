@@ -1,0 +1,14 @@
+{
+  "_comment": "A pack whose only finding matches an open proposal: one refresh with that proposal's key and no new proposal.",
+  "calls": [
+    ["list", "advisor.pack.get", "6f1c2d3e-0a4b-4c5d-8e9f-0123456789ab"],
+    ["list", "advisor.proposals.list", "6f1c2d3e-0a4b-4c5d-8e9f-0123456789ab"],
+    ["list", "flow.health", "6f1c2d3e-0a4b-4c5d-8e9f-0123456789ab"],
+    ["get", "work.get", "6f1c2d3e-0a4b-4c5d-8e9f-0123456789ab"],
+    ["get", "work.get", "6f1c2d3e-0a4b-4c5d-8e9f-0123456789ab"],
+    ["action_run", "advisor.proposal.record", "6f1c2d3e-0a4b-4c5d-8e9f-0123456789ab"]
+  ],
+  "proposals": [
+    {"finding": "stuck-requeued:review-2c26b46b68ff", "key": "stuck-requeued:review-2c26b46b68ff:card", "refresh": true}
+  ]
+}

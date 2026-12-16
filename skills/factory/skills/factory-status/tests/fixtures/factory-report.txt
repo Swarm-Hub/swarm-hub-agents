@@ -1,0 +1,23 @@
+Factory: web (workspace acme; from this repository)
+To change it, say "use factory <name>"; that holds for this session only.
+Factory status — acme — as of Sat 10 Oct 2026 13:45 UTC
+- flow health: attention (Review waiting) · reading 13:40, 5 min old · 1 not applicable
+- cards: Backlog 2 · Todo 1 · In Review 1
+- PRs: 1 open (0 draft) · 1 at the owner's gate · 0 merged in 24 h
+- cost 7 d: $41.50 (API $6.25, subscriptions $35.25) · basis: money spent, API cost plus subscription share, USD · list price $212.80
+- read via: cards ← list kind work · cost ← workspace_overview · flow_health ← list kind flow_health · incidents ← list kind incidents · prs ← list kind prs · questions ← list kind questions
+Not read (answer is partial):
+- holders: who holds a card is not read: list kind stuck_cards gives none
+Incidents open:
+- review-wait — open since 12:40, not acknowledged
+Open questions you may answer:
+- ACME-104 Q1: Which error-tracking vendor do we take? — lead level, open 46 h
+- ACME-105 Q2: Split now, or after the billing work lands? — member level, open 4 h, due Sun 11 Oct 09:15
+- open questions: 3 in all, 2 you may answer
+Waiting on the owner (needs:owner): none
+Waiting on the architect (needs:architect): none
+Stuck (no update for 24 h): none
+PRs at the owner's gate:
+- acme/web#311 Password reset emails (ACME-106) — waiting 45 min
+Other open PRs: none
+Merged in the last 24 h: none

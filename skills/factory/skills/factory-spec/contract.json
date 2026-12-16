@@ -1,0 +1,10 @@
+{
+  "contract": "1.3",
+  "tools": ["action_run", "get", "list", "register_overlaps", "register_projects"],
+  "kinds": ["get:work", "list:options", "list:prs", "list:work"],
+  "actions": ["options.teams", "orchestrator.project_policy.get", "register.overlaps", "work_item.item.file", "work_item.relation.add"],
+  "direct": [
+    "Landing a spec change: no spec pull request action on the contract yet, so it is a reviewed pull request opened from a shell",
+    "Writing and validating the spec files: local work with the pinned openspec or specify CLI"
+  ]
+}

@@ -1,0 +1,14 @@
+[
+  {
+    "finding": "stuck-requeued:review-2c26b46b68ff",
+    "key": "stuck-requeued:review-2c26b46b68ff:card",
+    "title": "Find why review cards are requeued without moving",
+    "problem": "Four cards were requeued 6 times this week without moving, the same fault the open proposal names. Way back: close the card unbuilt.",
+    "expectedSignal": "stuck-cards",
+    "card": {
+      "title": "Review cards requeued without moving: find the cause",
+      "description": "The pack's finding stuck-requeued:review-2c26b46b68ff counts 6 requeues on 4 cards (for example ACME-140). Find why they do not move and fix it.",
+      "repository": "acme/web"
+    }
+  }
+]

@@ -1,5 +1,15 @@
 {
   "schema_version": 1,
   "source": "https://github.com/Swarm-Hub/swarm-hub-agents.git",
-  "plugins": {}
+  "plugins": {
+    "factory": {
+      "version": "0.17.0",
+      "tag": "factory@0.17.0",
+      "commit": "bc2d55114fb9925a081cdf10f0ffc975aecc3dae",
+      "path": "skills/factory",
+      "default": false,
+      "roles": [],
+      "min_portal": null
+    }
+  }
 }

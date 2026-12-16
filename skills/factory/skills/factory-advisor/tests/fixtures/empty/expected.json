@@ -1,0 +1,8 @@
+{
+  "_comment": "A pack with no finding: the two first reads, no record call, no proposal.",
+  "calls": [
+    ["list", "advisor.pack.get", "6f1c2d3e-0a4b-4c5d-8e9f-0123456789ab"],
+    ["list", "advisor.proposals.list", "6f1c2d3e-0a4b-4c5d-8e9f-0123456789ab"]
+  ],
+  "proposals": []
+}
