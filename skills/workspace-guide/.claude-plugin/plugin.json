@@ -1,0 +1,8 @@
+{
+  "name": "workspace-guide",
+  "version": "0.1.1",
+  "description": "Guide to the workspace and people area of the platform MCP: see how the workspace is doing, which workspaces a sign-in covers, its members, roles, groups, teams and projects, the lead agent, who approves what and where reports go, and API keys; change them with the caller's own permissions. Use when someone asks 'who is in this workspace?', 'make her an admin', 'set our lead agent', 'create a team for the web work', 'who approves sensitive changes?', or 'issue an API key for CI'. Every change is previewed, confirmed and audited; ownership and deletion are approved in the portal.",
+  "skills": [
+    "."
+  ]
+}

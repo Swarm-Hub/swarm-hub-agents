@@ -10,6 +10,15 @@
       "default": false,
       "roles": [],
       "min_portal": null
+    },
+    "workspace-guide": {
+      "version": "0.1.1",
+      "tag": "workspace-guide@0.1.1",
+      "commit": "f2b81a0f5a4958d2f9356e189315894bbe24f81a",
+      "path": "skills/workspace-guide",
+      "default": false,
+      "roles": [],
+      "min_portal": null
     }
   }
 }
