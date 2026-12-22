@@ -1,0 +1,30 @@
+{
+  "contract": "1.3",
+  "tools": ["action_run", "approvals_open", "describe_action", "list", "list_workspaces", "workspace_overview"],
+  "kinds": ["list:approvals", "list:options"],
+  "actions": [
+    "api_key.key.issue",
+    "api_key.key.revoke",
+    "approval.approver.set",
+    "approval.channel.set",
+    "directory.agent.rebind",
+    "directory.grant.set",
+    "directory.group.create",
+    "directory.project.create",
+    "directory.team.create",
+    "directory.team.save",
+    "options.group_levels",
+    "options.groups",
+    "options.member_roles",
+    "options.teams",
+    "user.report_channel.set",
+    "workspace.lead_agent.set",
+    "workspace.lifecycle.delete",
+    "workspace.member.remove",
+    "workspace.member.set_role",
+    "workspace.member.transfer_ownership"
+  ],
+  "direct": [
+    "Inviting a member, renaming the workspace and its display settings: not offered on the MCP at this contract version (the portal's settings)"
+  ]
+}
