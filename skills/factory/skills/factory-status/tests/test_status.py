@@ -647,6 +647,243 @@ class ReadingIsMissingTest(unittest.TestCase):
         self.assertEqual(status.render(snapshot, cfg), EXPECTED.read_text())
 
 
+class WaitsProgrammesRulingsTest(unittest.TestCase):
+    """Factory-without-architect group 8, spec "The status report names what waits and on whom", scenario "A member
+    asks how a factory is doing": two open items at two levels, one programme with a held group, three rulings."""
+
+    def setUp(self) -> None:
+        self.snapshot, self.cfg = load_factory()
+        self.text = status.render(self.snapshot, self.cfg)
+
+    def test_the_two_items_name_the_level_each_waits_on_oldest_first(self) -> None:
+        self.assertEqual(section(self.text, "Waiting, by level"),
+                         "- task ACME-106 Rotate the deploy key — waits on admin, open 24 h, overdue\n"
+                         "- question ACME-105 Q2: Split now, or after the billing work lands? — waits on member, open 4 h")
+
+    def test_the_programme_gives_its_groups_states_and_its_held_group(self) -> None:
+        self.assertEqual(section(self.text, "Programmes"),
+                         "- ACME-100 Checkout rebuild — approved; groups: planned 1 · held 1 · filed 1 · merged 1\n"
+                         "- held: §4 waits for the billing work")
+
+    def test_the_three_rulings_come_newest_first_with_their_reasons(self) -> None:
+        lines = section(self.text, "Newest rulings").splitlines()
+        self.assertEqual(len(lines), 3)
+        self.assertEqual(lines[0], "- 11:00 Close-outs before new programmes — three programmes stalled at their "
+                                   "last card (dana)")
+        self.assertIn("ACME-103 Q1 Keep logs for 30 or 90 days? answered A (30 days) — the customer asked", lines[1])
+        self.assertTrue(lines[2].endswith("(alice), replaced"))
+
+    def test_only_the_newest_five_rulings(self) -> None:
+        snap = copy.deepcopy(self.snapshot)
+        snap["rulings"] = [dict(snap["rulings"][0], text=f"R{i}", at=f"2026-10-0{i}T10:00:00Z") for i in range(1, 8)]
+        lines = section(status.render(snap, status.config_from(snap)), "Newest rulings").splitlines()
+        self.assertEqual([ln.split()[5] for ln in lines], ["R7", "R6", "R5", "R4", "R3"])
+
+    def test_a_decision_taken_by_default_says_so(self) -> None:
+        snap = copy.deepcopy(self.snapshot)
+        snap["rulings"] = [dict(snap["rulings"][1], by=None, by_default=True, reason="")]
+        text = status.render(snap, status.config_from(snap))
+        self.assertIn("— no reason given (by default)", section(text, "Newest rulings"))
+
+    def test_none_read_prints_none(self) -> None:
+        snap = copy.deepcopy(self.snapshot)
+        snap.update(waiting=[], programmes=[], rulings=[])
+        text = status.render(snap, status.config_from(snap))
+        for title in ("Waiting, by level", "Programmes", "Newest rulings"):
+            self.assertIn(f"\n{title}: none\n", text)
+
+    def test_malformed_rows_are_refused(self) -> None:
+        for source, bad in (("waiting", {}), ("programmes", [1]), ("rulings", "x"),
+                            ("programmes", [{"groups": {}}])):
+            snap = copy.deepcopy(self.snapshot)
+            snap[source] = bad
+            with self.assertRaises(ValueError):
+                status.render(snap, status.config_from(snap))
+
+    def test_a_snapshot_missing_waiting_names_it_under_not_read(self) -> None:
+        for source in ("waiting", "programmes", "rulings"):
+            snap = copy.deepcopy(self.snapshot)
+            del snap[source]
+            text = status.render(snap, status.config_from(snap))
+            self.assertIn(f"- {source}: not in the snapshot; not read",
+                          section(text, "Not read (answer is partial)"))
+            self.assertNotIn(f"{source} ←", text)
+        snap = copy.deepcopy(self.snapshot)
+        snap["unread"].append({"source": "waiting", "reason": "list kind factory_waiting failed: not found"})
+        text = status.render(snap, status.config_from(snap))
+        self.assertNotIn("Waiting, by level", text)
+        self.assertIn("- waiting: list kind factory_waiting failed: not found", text)
+
+
+class NoTrackerTest(unittest.TestCase):
+    """Scenario "A workspace with no tracker": the platform alone holds the cards; the report still lists the open
+    decisions, the rulings and the programmes, which read the platform, not the tracker."""
+
+    def test_no_cards_and_no_prs_still_give_the_three_sections(self) -> None:
+        snap, _ = load_factory()
+        for source in ("cards", "prs"):
+            del snap[source]
+            del snap["read_via"][source]
+        text = status.render(snap, status.config_from(snap))
+        self.assertIn("Open questions you may answer:\n- ACME-104 Q1", text)
+        self.assertIn("Waiting, by level:\n- task ACME-106", text)
+        self.assertIn("Programmes:\n- ACME-100 Checkout rebuild", text)
+        self.assertIn("Newest rulings:\n- 11:00 Close-outs before new programmes", text)
+        self.assertNotIn("Waiting on the owner", text)
+
+
+CHECKIN_SNAPSHOT = FIXTURES / "checkin-snapshot.json"
+QUESTION_ID = "c4d8e2a6-1f3b-4a5c-9e7d-2b6f0a8c4e19"
+STEP_ID = "7a2e9c41-5b3d-4e8f-a1c6-0d9b2f4e8a13"
+
+
+class CheckInTest(unittest.TestCase):
+    """Spec "The check-in lists what waits on the person and takes each answer" (ruling Q3 A: rendered by
+    ``status.py checkin``)."""
+
+    def setUp(self) -> None:
+        self.snapshot = json.loads(CHECKIN_SNAPSHOT.read_text())
+
+    def render(self, snap: dict | None = None) -> str:
+        snap = snap if snap is not None else self.snapshot
+        return status.render_checkin(snap, status.config_from(snap))
+
+    def item(self, text: str, n: int) -> list[str]:
+        lines = text.splitlines()
+        start = next(i for i, ln in enumerate(lines) if ln.startswith(f"{n}. "))
+        return list(itertools.takewhile(lambda ln: ln.startswith("   "), lines[start + 1:]))
+
+    def test_cli_renders_the_check_in(self) -> None:
+        with redirect_stdout(io.StringIO()) as buf:
+            self.assertEqual(status.main(["checkin", "--snapshot", str(CHECKIN_SNAPSHOT)]), 0)
+        text = buf.getvalue()
+        self.assertTrue(text.startswith("Factory: web (workspace acme; from this repository)\n1. question "))
+        self.assertTrue(text.endswith("(list kind waiting, list kind questions, 13:45)\n"))
+
+    def test_a_question_shows_the_raisers_recommendation_first(self) -> None:
+        text = self.render()
+        self.assertIn("1. question ACME-105 Q2: Split now, or after the billing work lands? — member level, open 2 d, "
+                      "due Sun 11 Oct 09:15\n", text)
+        self.assertEqual(self.item(text, 1), ["   B) After the billing work (recommended)", "   A) Split now",
+                                              "   C) Never", "   answer: a letter, and a reason if you like"])
+
+    def test_with_no_option_marked_the_default_letter_is_the_recommendation(self) -> None:
+        snap = copy.deepcopy(self.snapshot)
+        snap["questions"][0]["options"][1]["text"] = "After the billing work"
+        self.assertEqual(self.item(self.render(snap), 1)[0], "   A) Split now (recommended)")
+        snap["questions"][0]["default_letter"] = None
+        self.assertEqual(self.item(self.render(snap), 1)[:3], ["   A) Split now", "   B) After the billing work",
+                                                               "   C) Never"])
+
+    def as_task(self) -> dict:
+        """The same snapshot from a platform that has renamed the kind and the action (group 9)."""
+        snap = copy.deepcopy(self.snapshot)
+        row = next(r for r in snap["waiting"] if r["kind"] == "step")
+        row["kind"] = "task"
+        row["answer"] = {"how": "action", "action": "approval.task.answer", "input": {"taskId": STEP_ID}}
+        return snap
+
+    def test_a_task_takes_done_or_cannot_with_a_note_under_either_kind_name(self) -> None:
+        for snap, action in ((self.snapshot, "approval.step.answer"), (self.as_task(), "approval.task.answer")):
+            text = self.render(snap)
+            self.assertIn("2. task ACME-106 Rotate the deploy key — lead level, open 24 h, due 09:00, overdue\n", text)
+            self.assertEqual(self.item(text, 2), ["   reopened: the check still finds the old key",
+                                                  f"   closes with: {action}",
+                                                  "   answer: done or cannot, with a note"])
+
+    def test_the_status_report_lists_a_task_of_either_kind_as_a_task(self) -> None:
+        snap, cfg = load_factory()
+        expected = status.render(snap, cfg)
+        for r in snap["waiting"]:
+            if r["kind"] == "step":
+                r["kind"] = "task"
+        self.assertEqual(status.render(snap, cfg), expected)
+        self.assertIn("- task ACME-106", expected)
+
+    def test_an_approval_a_merge_gate_and_a_secret_are_pages_with_no_answer_offered(self) -> None:
+        text = self.render()
+        self.assertEqual(self.item(text, 3),
+                         ["   page: https://portal.example.com/approvals/3c9e1b5d-7f2a-4d8c-a0e6-4b1f9d3a7c62"])
+        self.assertEqual(self.item(text, 4), ["   answered in the portal: acme/web#311 on ACME-106; not here"])
+        self.assertEqual(self.item(text, 5),
+                         ["   the error tracker's upload",
+                          "   page: https://portal.example.com/secrets/request/1e5b9d3f-6a0c-4e2b-8f4d-7a3c1e5b9d08"])
+        for n in (3, 4, 5):
+            self.assertFalse(any("answer:" in ln for ln in self.item(text, n)))
+        self.assertNotIn("work_item.gate.close", text)
+
+    def test_a_page_needs_the_portal_address(self) -> None:
+        snap = copy.deepcopy(self.snapshot)
+        del snap["platform_url"]
+        with self.assertRaises(ValueError):
+            self.render(snap)
+
+    def test_nothing_waits_names_the_factory(self) -> None:
+        snap = copy.deepcopy(self.snapshot)
+        snap["waiting"] = []
+        self.assertEqual(self.render(snap), "Factory: web (workspace acme; from this repository)\n"
+                                            "Nothing waits on you in web.\n(list kind waiting, 13:45)\n")
+
+    def test_the_people_queue_off_falls_back_to_questions_and_says_so(self) -> None:
+        snap = copy.deepcopy(self.snapshot)
+        del snap["waiting"]
+        snap["people_queue"] = "off"
+        snap["unread"] = [{"source": "waiting", "reason": "the people queue is not switched on for this workspace"}]
+        text = self.render(snap)
+        lines = text.splitlines()
+        self.assertEqual(lines[1], "The people queue is not switched on for this workspace, so only questions were read.")
+        self.assertTrue(lines[2].startswith("1. question ACME-105 Q2: Split now"))
+        self.assertNotIn("\n2. ", text)
+        self.assertTrue(text.endswith("(list kind questions, 13:45)\n"))
+        snap["questions"] = []
+        self.assertIn("No question is waiting on you.\n", self.render(snap))
+
+    def test_a_failed_waiting_read_lists_nothing(self) -> None:
+        snap = copy.deepcopy(self.snapshot)
+        del snap["waiting"]
+        snap["unread"] = [{"source": "waiting", "reason": "list kind waiting failed: timeout"}]
+        text = self.render(snap)
+        self.assertIn("what waits on you could not be read (list kind waiting failed: timeout); nothing is listed.",
+                      text)
+        self.assertNotIn("\n1. ", text)
+
+    def answered(self, question: dict | None = None, step: dict | None = None, kind: str = "step") -> dict:
+        snap = copy.deepcopy(self.snapshot)
+        snap["waiting"] = [r for r in snap["waiting"] if r["kind"] not in ("question", "step", "task")]
+        snap["answered"] = [
+            {"kind": "question", "id": QUESTION_ID, "card": "ACME-105", "label": "Q2", "letter": "B",
+             "reason": "billing lands first", "result": {"status": "answered", "answer": "B"},
+             **(question or {})},
+            {"kind": kind, "id": STEP_ID, "title": "Rotate the deploy key", "outcome": "done",
+             "note": "rotated at 13:30", "result": {"stepId": STEP_ID, "status": "done"}, **(step or {})},
+        ]
+        return snap
+
+    def test_read_back_confirms_both_answers_once_the_fresh_read_drops_them(self) -> None:
+        text = self.render(self.answered())
+        self.assertIn("Read back:\n- Answered B on ACME-105 Q2, reason kept: billing lands first\n"
+                      "- Closed task Rotate the deploy key: done, note: rotated at 13:30\n", text)
+        self.assertEqual(self.render(self.answered(kind="task")), text)
+
+    def test_read_back_never_claims_an_answer_still_listed_or_refused(self) -> None:
+        snap = self.answered(step={"refused": "Only a person at the step's level may answer it"})
+        snap["waiting"] = copy.deepcopy(self.snapshot["waiting"])
+        text = self.render(snap)
+        self.assertIn("- ACME-105 Q2: not confirmed answered\n", text)
+        self.assertIn("- refused: Only a person at the step's level may answer it; task Rotate the deploy key is "
+                      "still open\n", text)
+        snap = self.answered(question={"result": {"changed": False, "already_answered": "A"}})
+        self.assertIn("- ACME-105 Q2 already answered A; yours is kept as a comment only\n", self.render(snap))
+
+    def test_read_back_with_no_fresh_read_confirms_nothing(self) -> None:
+        snap = self.answered()
+        del snap["waiting"]
+        snap["unread"] = [{"source": "waiting", "reason": "list kind waiting failed: timeout"}]
+        text = self.render(snap)
+        self.assertIn("- ACME-105 Q2: not confirmed answered\n", text)
+        self.assertIn("- task Rotate the deploy key: not confirmed closed\n", text)
+
+
 class FlowHealthLineTest(unittest.TestCase):
     """Task 11.3: the report's flow health line is the read's verdict and the reading's age, as the flow answer's
     first line; the skill sums no verdict of its own and keeps no staleness limit."""
@@ -878,6 +1115,120 @@ class FlowAnswerTest(unittest.TestCase):
     def test_a_reference_holds_identifiers_never_a_title(self) -> None:
         self.assertEqual(status.ref_text({"repo": "acme/web", "pr": 7, "title": "secret plan"}), "acme/web#7")
         self.assertEqual(status.ref_text({"repo": "acme/web"}), "acme/web")
+
+
+class AdvisorLineTest(unittest.TestCase):
+    """Factory-advisor group 14, "The status skill names open proposals": one Advisor line, three shapes."""
+
+    def line(self, name: str) -> str:
+        snap = json.loads((FIXTURES / f"{name}-snapshot.json").read_text())
+        text = status.render(snap, status.config_from(snap))
+        self.assertNotIn("advisor:", text)  # read, so never under Not read
+        return section(text, "Advisor")
+
+    def test_open_proposals_give_the_count_the_oldest_and_the_last_run(self) -> None:
+        self.assertEqual(self.line("advisor-open"), "- 3 open, the oldest 9 days; last run 06:00, completed")
+
+    def test_none_open_gives_the_last_run(self) -> None:
+        self.assertEqual(self.line("advisor-none"), "- none open; last run Fri 9 Oct 06:00, nothing to propose")
+
+    def test_an_advisor_that_is_off_says_so(self) -> None:
+        self.assertEqual(self.line("advisor-off"), "- the advisor is off")
+
+    def test_a_failed_read_is_named_not_guessed(self) -> None:
+        snap, cfg = load_factory()
+        snap["unread"] = [{"source": "advisor", "reason": "the read failed"}]
+        text = status.render(snap, cfg)
+        self.assertIn("- advisor: the read failed", text)
+        self.assertNotIn("Advisor:", text)
+
+    def test_past_proposals_are_not_counted_as_open(self) -> None:
+        """The read returns past proposals after the open ones: an applied one 40 days old is neither counted nor the oldest."""
+        snap = json.loads((FIXTURES / "advisor-open-snapshot.json").read_text())
+        self.assertIn("applied", [r["state"] for r in snap["advisor"]["proposals"]])
+        self.assertEqual(section(status.render(snap, status.config_from(snap)), "Advisor"),
+                         "- 3 open, the oldest 9 days; last run 06:00, completed")
+
+    def test_an_advisor_on_without_its_proposals_is_not_read(self) -> None:
+        """A failed proposals read left out of the snapshot is named under Not read, never "none open"."""
+        snap = json.loads((FIXTURES / "advisor-open-snapshot.json").read_text())
+        del snap["advisor"]["proposals"]
+        text = status.render(snap, status.config_from(snap))
+        self.assertIn("- advisor: the proposals (advisor.proposals.list) are not in the snapshot; not read", text)
+        self.assertNotIn("none open", text)
+        self.assertNotIn("Advisor:", text)
+
+    def test_an_advisor_without_its_state_is_not_read(self) -> None:
+        snap = json.loads((FIXTURES / "advisor-open-snapshot.json").read_text())
+        del snap["advisor"]["state"]
+        text = status.render(snap, status.config_from(snap))
+        self.assertIn("- advisor: the state (advisor.state.get) is not in the snapshot; not read", text)
+        self.assertNotIn("Advisor:", text)
+
+    def test_a_last_run_is_the_read_row_as_it_comes(self) -> None:
+        """advisor.state.get passes the run's row through: its time is ended_at; a failed run's outcome is written as words."""
+        when = lambda v: f"<{v}>"  # noqa: E731
+        state = {"enabled": True, "last_run": {"started_at": "s", "ended_at": "e", "outcome": "failed",
+                                               "proposals": None, "reason": "timeout"}}
+        self.assertEqual(status.advisor_line({"proposals": [], "state": state}, when), "none open; last run <e>, failed")
+        state["last_run"] = None
+        self.assertEqual(status.advisor_line({"proposals": [], "state": state}, when), "none open; no run yet")
+
+
+class RoleScorecardLineTest(unittest.TestCase):
+    """Role scorecards group 10, "Scorecards on the platform MCP": one line per role, from the factory's own read."""
+
+    PLANNER = {"template": "planner", "roles": ["Planner"], "window": "7d", "computed_at": "2026-10-10T06:00:00Z",
+               "measures": {"first_time_ship": {"value": 0.8, "people": 0.65},
+                            "rework_rounds": {"value": 1.2, "people": 0.5, "flag": "worse than people's"},
+                            "wrong_already_built": {"value": 0}}}
+    VERIFIER = {"template": "verifier", "roles": ["Verifier"], "window": "7d", "computed_at": "2026-10-10T06:00:00Z",
+                "measures": {"settled_share": {"value": 0.32, "flag": "below 50%"}}}
+
+    def render(self, rows) -> str:
+        snap, cfg = load_factory()
+        snap["role_scorecards"] = rows
+        return status.render(snap, cfg)
+
+    def test_a_planner_and_a_verifier_give_one_line_each_with_flags_by_name(self) -> None:
+        text = self.render([self.PLANNER, self.VERIFIER])
+        self.assertNotIn("role_scorecards:", text)  # read, so never under Not read
+        self.assertEqual(section(text, "Role scorecards"), "\n".join([
+            "- Planner (Planner): first-time SHIP 80% (people's 65%); flagged: rework_rounds",
+            "- Verifier (Verifier): settled 32%; flagged: settled_share",
+        ]))
+
+    def test_too_few_people_is_said_not_turned_into_a_number(self) -> None:
+        card = {**self.PLANNER, "measures": {"first_time_ship": {"value": 0.8, "people": "too few"}}}
+        self.assertIn("first-time SHIP 80% (people's too few)", self.render([card]))
+
+    def test_an_unreadable_headline_says_why(self) -> None:
+        card = {**self.VERIFIER, "measures": {"settled_share": {"value": None, "unreadable": True, "reason": "read hit its bound"}}}
+        self.assertIn("- Verifier (Verifier): settled unreadable (read hit its bound)", self.render([card]))
+
+    def test_a_scorecard_older_than_a_day_is_not_current(self) -> None:
+        old = {**self.VERIFIER, "computed_at": "2026-10-08T13:45:00Z"}
+        fresh = {**self.PLANNER, "computed_at": "2026-10-09T14:00:00Z"}  # 23 h 45 min before the snapshot
+        lines = section(self.render([old, fresh]), "Role scorecards").splitlines()
+        self.assertTrue(lines[0].endswith("; not current (computed 2 d ago)"), lines[0])
+        self.assertNotIn("not current", lines[1])
+
+    def test_a_factory_with_no_scorecards_gives_no_line(self) -> None:
+        text = self.render([])
+        self.assertNotIn("Role scorecards", text)
+        self.assertNotIn("role_scorecards", text)  # nothing to read is not a gap either
+
+    def test_a_failed_read_is_named_not_guessed(self) -> None:
+        snap, cfg = load_factory()
+        snap["unread"] = [{"source": "role_scorecards", "reason": "not found"}]
+        snap["role_scorecards"] = [self.PLANNER]
+        text = status.render(snap, cfg)
+        self.assertIn("- role_scorecards: not found", text)
+        self.assertNotIn("Role scorecards:", text)
+
+    def test_a_factory_snapshot_without_the_read_names_it_under_not_read(self) -> None:
+        snap, cfg = load_factory()
+        self.assertIn("- role_scorecards: not in the snapshot; not read", status.render(snap, cfg))
 
 
 if __name__ == "__main__":

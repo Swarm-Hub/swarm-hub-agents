@@ -1,7 +1,7 @@
 {
   "contract": "1.3",
-  "tools": ["action_run", "describe_action", "get", "list", "register_projects", "workspace_overview"],
-  "kinds": ["get:work", "list:options", "list:orchestrator_factories", "list:orchestrator_repo_factory", "list:questions"],
-  "actions": ["work_item.decision.answer"],
+  "tools": ["action_run", "approvals_open", "describe_action", "get", "list", "register_projects", "workspace_overview"],
+  "kinds": ["get:work", "list:options", "list:orchestrator_factories", "list:orchestrator_repo_factory", "list:questions", "list:rulings", "list:waiting"],
+  "actions": ["approval.task.answer", "rulings.standing.record", "work_item.decision.answer"],
   "direct": []
 }

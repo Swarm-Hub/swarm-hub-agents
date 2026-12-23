@@ -34,6 +34,8 @@ live, each read through the platform MCP:
    Record the answer's `mode` (`embedding+keyword`, or keyword-only with its reason); keyword-only
    is a valid answer. A refusal is "not read", never a retry with another Project. An agent on its
    own token records "not read (not offered to an agent)" and relies on the filing action's list.
+   Keep the answer's `read_id`: it goes on every card filed from this check as `overlap_read`
+   (see Filing). No `read_id` in the answer (not read, refused): send no `overlap_read`.
 2. **The tracker** (`list` kind `work` with `orchestratorId`), in the Project's team, across every open state plus cards
    closed or cancelled in the last 30 days (`created_after`), by the request's key nouns.
 3. **Open pull requests** (`list` kind `prs` with `orchestratorId`, open, per repo of the Project), by key nouns and, when
@@ -48,7 +50,9 @@ ask again; never file on the old result.
 
 * One `action_run` with `work_item.item.file` per card: `team` from `list` kind `options`, the
   description, `state`, `labels`, `repo` and `project` by name (a Linear team takes them; the
-  `Labels:` line is only for a team whose tracker takes none), `blocked_by` for a blocking card, and a `request_key` so a retry files nothing.
+  `Labels:` line is only for a team whose tracker takes none), `blocked_by` for a blocking card, and a `request_key` so a retry files nothing. Send the
+  register read's `read_id` as `overlap_read` (the read from the re-check immediately before filing),
+  so the filing shows in `ops_read.register_overlap_reads`; it records the read only and changes no filing.
   Intake's `request_key` is the Dedup key; a feature's is the change id plus the group number.
 * A person sees a preview and says yes before it runs. An agent's call its grants do not cover
   becomes an approval request, reported as waiting, never as filed.

@@ -52,6 +52,11 @@ earlier slices change the code, chains wait one link at a time, and the board hi
   also carries a `wave_size: N` line, the value it resolved, which the rolling-wave rail reads.
   A group the owner wants to wait carries `<!-- group-hold: <condition> (<who>, <date>) -->` on
   its checklist line (`holds-and-filing.md`); `waves.py plan --parent` skips it and says why.
+  **Once the parent is filed it is also written as a programme record**: `programmes.programme.write`
+  with `orchestrator_id`, `parent`, `spec`, `wave_size` and every group (`number`, `title`, `needs`,
+  `hold` where a marker stands). Wave cards are filed with `programme` and `group`, so the platform
+  marks the group filed and writes this checklist; the skill stops hand-ticking it. Next wave plans
+  from the record (`waves.py plan --record`); a parent with no record files nothing.
 * **The first wave.** File only groups whose prerequisites are all merged (or that have none), and
   never more than `wave_size` open children per feature (default 3; `all` files every ready group
   at once). It resolves like the spec framework: the Project's own value, then its factory's, then

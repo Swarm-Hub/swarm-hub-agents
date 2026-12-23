@@ -3,9 +3,9 @@
   "source": "https://github.com/Swarm-Hub/swarm-hub-agents.git",
   "plugins": {
     "factory": {
-      "version": "0.17.0",
-      "tag": "factory@0.17.0",
-      "commit": "bc2d55114fb9925a081cdf10f0ffc975aecc3dae",
+      "version": "0.18.14",
+      "tag": "factory@0.18.14",
+      "commit": "fa9302ea67ef60a44797f860f08b5ca59515b96b",
       "path": "skills/factory",
       "default": false,
       "roles": [],

@@ -1,12 +1,12 @@
 ---
 name: factory
-description: "The one front door to the factory, behind /factory. Works out what the person wants (new work, a feature that needs a spec, a status question, something stuck, or the questions waiting on them to answer), settles which factory and Project it is for (the request, a choice made in the session, the current repo or the only one, else it asks), names the factory first in every answer, switches on 'use factory X', and runs the right skill: factory-intake for a card, factory-spec for a feature, factory-status for what is happening, factory-troubleshoot for why something is not moving; it lists and answers the factory's open questions itself ('/factory questions', 'answer Q2 on <card> with B'). Works through the platform MCP only. Use for any request to add, build, fix, specify, check on or unstick work the factory builds, e.g. '/factory add dark mode', '/factory what's stuck?', '/factory why is this PR waiting?'. Publishing a skill is the workspace pack's factory-publish, not a route here."
+description: "The one front door to the factory, behind /factory. Works out what the person wants (new work, a spec, a status question, something stuck, what waits on them, a ruling), settles which factory and Project it is for (the request, a choice made in the session, the current repo or the only one, else it asks), names the factory first in every answer, switches on 'use factory X', and runs the right skill: factory-intake for a card, factory-spec for a feature, factory-status for what is happening, factory-troubleshoot for why something is not moving; itself it answers open questions ('/factory questions'), runs the check-in of what waits on the person ('/factory check-in') and records a ruling ('ruling: … because …'). Works through the platform MCP only. Use for any request to add, build, fix, specify, check on or unstick work the factory builds, e.g. '/factory add dark mode', '/factory what's stuck?', '/factory why is this PR waiting?'. Publishing a skill is the workspace pack's factory-publish, not a route here."
 license: proprietary
 compatibility: "Needs the four factory skills it routes to and the platform MCP (granted to the agent, or signed in by the person; when it is missing the skill says how to connect it and checks again)."
 metadata:
-  version: "0.8.1"
+  version: "0.10.0"
   owner: swarm-code
-  source: factory suite B, one front door for intake, spec, status and troubleshoot; publish added by suite D and moved to the workspace pack by skill scopes group 19; MCP mode added by control-surface slice 22; MCP only since skill scopes group 18; settles, shows and switches the factory since skill scopes group 15; questions route added by skill scopes group 17
+  source: factory suite B, one front door for intake, spec, status and troubleshoot; publish added by suite D and moved to the workspace pack by skill scopes group 19; MCP mode added by control-surface slice 22; MCP only since skill scopes group 18; settles, shows and switches the factory since skill scopes group 15; questions route added by skill scopes group 17; check-in and ruling routes added by factory-without-architect group 8
 ---
 
 # Factory: one front door
@@ -122,18 +122,20 @@ Project then comes from the person it works for, or from the work it was handed,
 | What is happening, what is stuck, what needs me, a card, PR, CI run or seat | **Status** | `factory-status` |
 | Why one thing is not moving, "unstick it", a card bouncing between review and rework | **Stuck** | `factory-troubleshoot` |
 | "my questions", "what is waiting on me to answer", `/factory questions`, "answer Q2 on <card> with B" | **Questions** | this door, `references/questions.md` (no sub-skill) |
+| "check-in", "what waits on me", `/factory check-in` | **Check-in** | this door, `references/check-in.md` (no sub-skill) |
+| A message that starts "ruling:" | **Ruling** | this door, `references/check-in.md`, "Ruling" (no sub-skill) |
 
 * `/factory add <x>` and `/factory fix <x>` are new work; if it is plainly a feature, route to spec.
   When unsure between the two, ask one question: "is this one change or several?"
 * `/factory what's stuck?` and `/factory status` are **status**. Answer from `factory-status` and
   stop; if one item in the answer needs a fix, offer the stuck route for that item, do not start it.
-* A general "what needs me" stays a status question; only the open questions to answer are this
-  route's.
+* A general "what needs me" stays a status question; only the open questions to answer are the
+  questions route's. The check-in covers questions too, with every other kind that waits on the person.
 * A question that is really a request (a status question that ends "and file it") is two routes:
   answer the status part, then run intake. Say you are doing both.
 * Publishing a skill is not a factory route: a workspace admin runs `factory-publish` from the
   `workspace` pack, on the platform's own action. Say so in one line and stop.
-* If the ask fits none of the five (merge this, deploy, change a policy), say so plainly and name
+* If the ask fits none of the seven (merge this, deploy, change a policy), say so plainly and name
   who does it. This door files, plans, reports and unsticks; it does not build, review, merge,
   deploy or publish skills.
 
@@ -141,7 +143,8 @@ A switch ("use factory X") is not a route: it is §1's, and the answer is the fa
 
 Say which route you chose in one line ("Routing to intake for the web Project, MCP mode")
 so the person can redirect you, then run the sub-skill's own steps. Do not paraphrase them from
-memory. The questions route has no sub-skill: follow `references/questions.md`.
+memory. The questions route has no sub-skill: follow `references/questions.md`. Nor do the check-in
+and ruling routes: follow `references/check-in.md`.
 
 ## 3. What every route shares
 
@@ -164,6 +167,27 @@ memory. The questions route has no sub-skill: follow `references/questions.md`.
   answers in the portal. Never present a request as a change made.
 * **Features not built yet are skipped, not faked.** A read that is not offered or cannot be read
   is named in one line and the route carries on with its defaults.
+
+## Having next waves filed without a person
+
+When the person (usually the lead of the factory's group) asks how to have next waves filed without a
+person, answer for the settled factory, in this order:
+
+1. **The switch.** The factory's planning switch is on its **Roles tab** in the portal
+   (`/org/<workspace id>/factories/<factory id>`). With it on, the next wave of an approved programme is
+   planned on its own; with it off, a person runs each next wave (`next wave <feature parent>` on
+   `factory-spec`).
+2. **The role.** The same tab names the factory's **plans role**. It must be made from the **Planner**
+   Role Template, and the tab accepts no other. What matters is the template, never the role's name:
+   do not tell anyone to call a role "planner" to make it plan. A role made from another template is
+   not offered there; a new one is created from the Planner template (the workspace pack's agents guide
+   walks it), and it needs an agent that holds it, or the tab warns that the switch is on with nobody to
+   run it.
+3. **Off until the lead turns it on.** Planning starts off in every factory. Say plainly that nothing is
+   planned automatically until the lead of the factory's group turns the switch on, and that this
+   skill does not turn it on: it is not offered on this contract, so name the Roles tab and stop.
+
+The programme is still approved first: `factory-spec` asks for that approval once per programme.
 
 ## Boundaries
 

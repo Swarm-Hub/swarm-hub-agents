@@ -1,10 +1,10 @@
 ---
 name: factory-status
-description: "Answer a factory status question now, from the systems of record, through the platform MCP's reads. Use when anyone asks 'what's happening', 'status', 'what's stuck', 'what needs me', or about one card, PR, CI run or seat, for the whole workspace or one Project: produces a dated report for one factory (its flow health and open incidents, 7-day spend with its price basis, open questions with those the asker may answer first, board counts, stuck cards, decisions waiting on the owner and the architect, PRs open, at the owner's gate and merged, the Project's gate mode, overlapping work, optional fleet) or a short sourced answer. Portable to any workspace on the platform. Read-only, on demand, never scheduled. Reached through the factory skill."
+description: "Answer a factory status question now, from the systems of record, through the platform MCP's reads. Use when anyone asks 'what's happening', 'status', 'what's stuck', 'what needs me', or about one card, PR, CI run or seat, for the whole workspace or one Project: produces a dated report for one factory (its flow health and open incidents, 7-day spend with its price basis, open questions with those the asker may answer first, what waits in the factory and on which level, its programmes with their groups' states, its newest rulings, board counts, stuck cards, decisions waiting on the owner and the architect, PRs open, at the owner's gate and merged, the Project's gate mode, overlapping work, optional fleet) or a short sourced answer. Portable to any workspace on the platform. Read-only, on demand, never scheduled. Reached through the factory skill."
 license: proprietary
 compatibility: "Needs the platform MCP, the skill's only mode. Script path needs Python 3.9+ (stdlib; tzdata for non-UTC zones where the OS has none)."
 metadata:
-  version: "0.13.0"
+  version: "0.14.0"
   owner: swarm-code
   source: factory status skill, brought up to date with Projects, register and gate mode in factory suite B
 ---
@@ -36,6 +36,11 @@ the read behind it:
 | Flow health: the read's verdict, its areas, the reading's age and whether it is current, each signal with its description, and the factory's open incidents | `list` kind `flow_health` with `factory_id` set to the settled `orchestratorId` |
 | Open incidents | `list` kind `incidents` with `factory_id` set to the settled `orchestratorId` and `open` true |
 | Open questions: those the caller may answer, and the count of all | `list` kind `questions` with `orchestratorId`, once with `may_answer` true and once without |
+| What waits in the factory, every kind, and the level each waits on (snapshot `waiting`) | `list` kind `factory_waiting` with `orchestratorId` |
+| The factory's programmes in its order, each group's state and hold (snapshot `programmes`) | `list` kind `programmes` with `orchestratorId` |
+| The factory's advisor: open proposals with their age, and whether it is on with its last run (snapshot `advisor`, keys `proposals` and `state`) | `list` kind `advisor_proposals` and `list` kind `advisor_state`, each with `orchestratorId` |
+| Each role's scorecard, Planner and Verifier, with its age (snapshot `role_scorecards`) | `list` kind `role_scorecards` with `factory_id` set to the factory's id |
+| The newest rulings: answered decisions and standing rulings with their reasons (snapshot `rulings`) | `list` kind `rulings` with `orchestratorId`, first page |
 | Cards (board, waiting on the owner or architect) | `list` kind `work` with `orchestratorId`; one card: `get` kind `work` |
 | Stuck cards | `list` kind `stuck_cards` with `orchestratorId` |
 | Stuck runs | `list` kind `stuck_runs` with `orchestratorId` |
@@ -141,7 +146,15 @@ then produce the report that `references/sections.md` specifies. Two paths, one 
 
 For the settled factory the report gives its flow health and open incidents, its spend over the last
 7 days with the price basis on the cost line, and the open questions the caller may answer, listed before
-the count of all its open questions. A factory's snapshot that lacks any of these names it under *Not read*.
+the count of all its open questions; then what waits in the factory with the level each waits on, its
+programmes with each group's state and its held groups, and its newest five rulings with their reasons; then one Advisor line: how many
+proposals are open and the oldest's age, and the last run's time and outcome, or that the advisor is off; then one line per role scorecard (headline, people's figure beside the planner's, any flagged measure by name, and "not current" when older than a day), and no line for a factory with none. A scorecard is a record: nothing here opens an incident or sends a notice. A
+factory's snapshot that lacks any of these names it under *Not read*. Those last four read the platform,
+not the tracker, so a workspace whose cards the platform alone holds gets them too. A factory the person
+has no level on answers not found: say "There is no such factory." and report nothing else.
+
+The `factory` skill's check-in renders here too: `python3 scripts/status.py checkin --snapshot <file>`
+(`references/sections.md`, "The check-in").
 
 The snapshot's `factory` (`name`, `workspace`, `source`, and `first: true` on the session's first
 answer) gives the report its first line, `Factory: <name> (workspace <name>; from <source words>)`,
@@ -208,5 +221,5 @@ over a merged PR, or *Awaiting Merge* over a red check, is a finding, not an err
   say that rather than calling it inconsistent.
 
 Test: `python3 -m unittest discover -s tests` (or `python3 -m pytest tests`) from this folder
-renders the fixture pair in `tests/fixtures/` and compares it with the expected report, and renders the
-flow answer from `tests/fixtures/flow-snapshot.json`.
+renders the fixture pair in `tests/fixtures/` and compares it with the expected report, renders the
+flow answer from `tests/fixtures/flow-snapshot.json`, and the check-in from `tests/fixtures/checkin-snapshot.json`.

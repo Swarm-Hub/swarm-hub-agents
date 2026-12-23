@@ -4,7 +4,7 @@ description: "Start this session as a workgroup's factory architect: load the ro
 license: proprietary
 compatibility: "Needs a shell with git, Python 3.9+ (stdlib) for scripts/bindings.py, and read access to Linear, the workgroup's Supabase project (read-only save the pass lease and the hand-log ledger rows), its Hindsight bank and GitHub. A chat runtime with no shell reads the bindings from its environment or the workgroup's bindings file by hand."
 metadata:
-  version: "0.17.0"
+  version: "0.18.14"
   source: the workgroup-neutral architect role
 ---
 
@@ -68,7 +68,7 @@ No development setup is assumed. In a terminal:
 
 ## Step 0: confirm this is the latest published version (the start-up check)
 
-**This copy is version 0.17.0.** Before step 1, run `references/startup-check.md`, the same step every
+**This copy is version 0.18.14.** Before step 1, run `references/startup-check.md`, the same step every
 factory skill runs: the platform MCP is connected, and this plugin is the latest for the ring the
 person is on (`get` kind `release`). Put its one line first in your first message to
 `${FACTORY_ARCHITECT_OWNER}`: the owner relies on it to know every runtime runs the latest skill, so
@@ -80,7 +80,7 @@ never skip it and never report ✓ without reading both versions.
 * Not readable (`UNVERIFIED (<reason>)`): carry on, and put that line first as it stands, with the real reason.
 
 Compare by hand with the file's rules, or run `python3 scripts/version_check.py --channel ring
---running 0.17.0 --file -` with the `get` answer on stdin (`--unreadable "<reason>"` when the call failed).
+--running 0.18.14 --file -` with the `get` answer on stdin (`--unreadable "<reason>"` when the call failed).
 
 ## Interactive mode: `/factory-architect interactive`
 

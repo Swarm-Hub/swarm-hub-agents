@@ -4,7 +4,7 @@ description: "Turn a feature request into a specified, sliced set of cards the f
 license: proprietary
 compatibility: "Writing and validating an OpenSpec change needs a shell, git and the openspec CLI pinned in assets/cli-pins.yaml (Node 20+); a spec-kit feature needs the repo's own `specify init` copy or the specify CLI pinned there (uv, Python 3.11+). An agent with no shell drafts the change text and hands it to a seat on a card to land and validate. The register reads, the Project policy and card filing go through the platform MCP, the skill's only mode."
 metadata:
-  version: "0.9.1"
+  version: "0.11.4"
   owner: swarm-code
   source: "Absorbs swarm-code's spec-driven-features skill (a spec-kit adaptation, now retired); wraps the vendored OpenSpec skills in skills/swarm-code/vendor/openspec; factory suite B"
 ---
@@ -38,12 +38,14 @@ the conversation.
 | The Project's spec framework, gate mode and `wave_size`, each with where it came from | `action_run` with `orchestrator.project_policy.get` for the Project (a read) |
 | The register | `register_overlaps` with the Project's id and the request's text |
 | The tracker and open PRs | `list` kind `work` (with `text`) and `list` kind `prs` (open, per repo), each with `orchestratorId` |
-| Landing the change or feature folder | a reviewed pull request from your shell, as below |
-| Filing the cards | `action_run` with `work_item.item.file`, team from `list` kind `options` (read `options.teams`) |
+| Landing the change or feature folder | the branch pushed from your shell, then `action_run` with `repository.pull_request.open` (`repo`, `head`, `base`, `title`, `body`), as below |
+| Filing the cards | `action_run` with `work_item.item.file`, team from `list` kind `options` (read `options.teams`); a wave card also carries `programme` and `group` |
+| The programme record | `action_run` with `programmes.programme.write` (once, after the parent files), `programmes.programme.sync` (when `tasks.md` disagrees with the record) and `programmes.approval.give`; read it back with `list` kind `programmes` (`orchestratorId`) |
 | A card that waits on another | `blocked_by` on the filing call, or `work_item.relation.add` |
 
-The contract has no spec pull request action yet, so landing a change stays a pull request opened
-from your shell (or by the lander, below). Writing and validating the spec files is
+A spec lands through the platform: the branch is pushed from your shell, and the pull request is
+opened by `repository.pull_request.open` (or by the lander, below), never by `gh pr create`, and no
+code-host token is asked for. Writing and validating the spec files is
 always local work with the pinned CLI. `register_projects` and `register_overlaps` answer on a
 person's sign-in; an agent on its own token records the register as "not read (not offered to an
 agent)" and relies on the overlap list the card-filing action returns.
@@ -176,8 +178,13 @@ a change; do not stretch a card to avoid writing a spec.
    one `tasks.md` group, no group exceeds one PR, no two groups rewrite the same surface, every deferral points at a live
    card, and the security, tenancy and modularity answers each have a card that delivers them.
    Then check each card against the design it cites (the design check, `references/cards.md`).
-7. **Land the change** in the store through a reviewed PR, the same as code. A change that cites an
-   unmerged path is invisible to the builder.
+7. **Land the change** in the store through a reviewed PR, the same as code. Push the branch from
+   the shell, show the person the pull request's preview (repo, head, base, title, body) and, once
+   they confirm it, open it with `action_run` `repository.pull_request.open`. When the platform
+   refuses, report it in the platform's own words ("No repository … in this workspace", "Pull
+   request actions are not on for this workspace", or the level refusal) and open nothing another
+   way: no `gh pr create`, no token asked for. A change that cites an unmerged path is invisible to
+   the builder.
 8. **Re-check overlap, then file the parent and the first wave** (`references/cards.md`, "Rolling
    waves"). The spec stays whole: the full change and its `tasks.md` groups, each with its real
    prerequisites, are written and landed up front. The **feature parent card is the map**: its
@@ -194,10 +201,23 @@ a change; do not stretch a card to avoid writing a spec.
    `<!-- backlog-hold: <condition> (<who>, <date>) -->` line or a `blockedBy` relation, never a
    prose-only hold: run `python3 ops/prose_hold.py check --description-file <draft>` on each card
    first (`references/cards.md`, "Holds"); exit 1 means a prose hold to fix before filing.
+   **The parent writes the programme record.** Once the parent is filed and read back, call
+   `action_run` `programmes.programme.write` with `orchestrator_id`, `parent` (the parent's id),
+   `spec` (the change path), `wave_size` and every `tasks.md` group, each with `number`, `title`,
+   `needs` and, where a group-hold marker stands, `hold` (its condition). Then file each wave card
+   with `programme` and `group` on `work_item.item.file`: the platform marks that group filed and
+   writes the parent's checklist, so do not hand-tick it while a record exists. When the
+   `programmes.programme.write` result reads `approved: true` (a spec already merged approves its
+   programme), ask nothing and call no approval: say the programme is already approved. Otherwise ask the person
+   once: "Approve this programme for automatic next waves? A) Yes. B) No, a person runs each next
+   wave." Call `programmes.approval.give` only on A. When the platform refuses it with
+   `PROGRAMME_LEAD_DENIED` (the person is below lead), say "only a lead approves; your lead approves
+   it" and record nothing.
    In MCP mode each card is one `action_run` call with `work_item.item.file` and a `request_key` of
    the change id plus the tasks group number, so a retry files nothing. The call carries `state`,
    `labels`, `repo` and `project` by name when the team's tracker takes them (Linear does); the
-   `Labels:` line is only for a team whose tracker takes none. A person sees each preview
+   `Labels:` line is only for a team whose tracker takes none. It also carries the `read_id` of the
+   register read (the re-check before filing) as `overlap_read`; no `read_id` (not read, refused): none sent. A person sees each preview
    and says yes before it runs; an agent's call that its grants do not cover becomes an approval
    request, reported as waiting, not filed. If a filing result names a same hit you had not shown,
    stop filing, show it and ask again.
@@ -219,7 +239,39 @@ OpenSpec change carries the testable requirements. Do not copy one into the othe
 
 ## Next wave
 
-`next wave <feature parent>`: read the parent's checklist and the change's `tasks.md`, and list the
+Why waves: a plan written weeks ago is stale by its later groups. Each wave is the moment to check
+the plan still holds: what was built, what moved, what something else already delivered. That is
+the **Adapt** step below, mandatory on both paths. Without that check, filing everything at once
+with dependencies would be just as good.
+
+`next wave <feature parent>`: read `list` kind `programmes` (with `orchestratorId`) and take the
+record whose parent is the card. Save it to a file and run `scripts/waves.py plan --record <file>
+--report`: it selects ready groups from the record's group states, needs and holds, up to
+`wave_size` open. Say the plan came from the programme record. Run **Adapt** (below) on the
+groups it picked, then file each group Adapt leaves with `programme` and
+`group` on `work_item.item.file`; the platform marks the group filed and writes the checklist.
+**A parent with no record:** say "this programme has no record yet; the runner writes one on its
+next pass", file nothing, and do not fall back to the checklist. The `tasks.md` and `--parent`
+path below is only for a factory with no platform.
+
+**When `tasks.md` disagrees with the record.** Before planning, read the change's `tasks.md` from
+the default branch and compare its groups' `number`, `title` and `needs` with the record's; never
+compare `hold` (the sync keeps every hold the record has, and holds a group new to the record only
+when its `tasks.md` heading carries a `group-hold` marker). A group that `tasks.md` no longer has
+and the record holds as filed, merged or held is not a difference: the sync keeps it. When they
+differ (a spec change amended `tasks.md`), the record is stale: call `action_run`
+`programmes.programme.sync` with `orchestrator_id` and `parent` only. The platform reads `tasks.md`
+from the default branch itself, so pass no groups. Then read the record back (`list` kind
+`programmes` with `orchestratorId`) and check the result's `changed`, that each group filed or
+merged before is still filed or merged, and that the programme's `approved` reads as before; when a
+state or the approval was lost, say so and stop. Plan from the record read back. On `changed: true`,
+add a `Record updated: <what changed>` line to the block. On `changed: false`, add none, and when the
+record still disagrees with `tasks.md`, say so and stop. When the answer is `Nothing changed: …`, or
+the call is refused, stop: quote the platform's words, file nothing, and do not rewrite the record
+another way. Never plan from a record that disagrees with `tasks.md`, and never edit `tasks.md` from
+here.
+
+Without a platform: read the parent's checklist and the change's `tasks.md`, and list the
 children (open and merged). Merged groups are ticked. A group whose checklist line carries a
 `group-hold` marker is skipped: say which group and its condition. When every group still to file is
 held (or needs a held one) and none is open, file nothing and report `waiting-on-owner`, naming the
@@ -231,6 +283,69 @@ checklist in its description. When the change itself has moved on, update the de
 group (and `tasks.md` through a reviewed PR), never a comment. `scripts/waves.py plan --parent <parent description file>`
 (which reads the holds and the `wave_size:` line) and `checklist` do the selection and the lines (for both OpenSpec groups and spec-kit phases); the
 tracker calls stay yours. For spec-kit, the change's `tasks.md` is the feature folder's.
+
+**State of a filed wave card.** A wave card is filed in **Todo**: the wave only picks ready groups,
+so the card is ready to build. A `group-hold` group is never filed (it is skipped, as above).
+Backlog applies only to a card that itself carries a `<!-- backlog-hold: … -->` line or a
+`blockedBy` relation, or whose change waits on sign-off (step 8). Say the state outright in the
+filing, and name it per card on the `Filed:` line.
+
+### Live needs check (before filing any group)
+
+Before filing a group, read the programme record's `waiting_on` for it and check **every** need
+against live state, not against the plan: its own programme's groups (merged, not just filed),
+other programmes' groups (read their records), and live settings (read the setting itself).
+
+- File nothing for a group while any need is unmet.
+- Never file on a card's or a ruling's word that a precondition holds: a card says it is Done, a
+  ruling says a setting is on. Read the group, PR or setting itself; if it cannot be read, the need
+  is unmet.
+- Report such a group under `Held:` in the block, naming the need (`Held: group 25 — needs
+  programme X group 3 merged (open)`). A held group is not Already built and not Revised.
+
+### Adapt (mandatory, before each ready group is filed)
+
+Each wave is planned against what the earlier waves really built, so never file a picked group as
+the plan wrote it without these steps, on either path above:
+
+1. **Read what was built.** For the cards the group needs, and for every card of the programme's
+   last wave: each merged PR's changed files, the names (functions, tables, flags, files) it added
+   or renamed, and the follow-ons, deferrals and residue cards it declared.
+2. **Already built?** Search three sources for the group's deliverable: the tracker's Done cards
+   and the merged PRs, by its key nouns and the paths it touches, including split cards
+   (`<n>a`/`<n>b`) and cards filed outside the programme; and the Project's **feature register**,
+   `register_overlaps` with the group's deliverable text. A `same` hit in the register is built.
+   When the register answers keyword-only, its matches are weaker: say so on that group's
+   `Adapted:` line (finding `register: "keyword-only"`). When it is built, file nothing for it: add an
+   `Already built: group <n> — <card or PR>` line to the block, and the loop marks the group in the
+   record.
+3. **Still true?** Check the group's `tasks.md` text against `main`: `scripts/waves.py stale` for
+   the paths, then each function, table, flag and file it names. Find where the code went.
+4. **Adapt or ask.** A small difference (a path, a name, one more step, a prerequisite delivered
+   under another name) is fixed in the card's description before filing, with an
+   `Adapted: group <n> — <what changed since the plan>` line. A difference that changes what the
+   group delivers, or its order, files nothing for that group: it goes on the `Revise:` line, which
+   the loop sends to the factory's lead. A named path whose new home you cannot find is a revise,
+   never a guess. Never edit the change files from here.
+5. **Show it.** `scripts/waves.py adapt <plan.json> --findings <findings.json>` takes the picked
+   groups and, per group, what you found (`built_by`, `register`, `stale`, `moved`, `changes`, `revise`), and
+   prints the groups still to file and the block's lines.
+
+The run ends with the NEXT WAVE PLANNED block. Adapt adds three optional lines to it, the live needs check a `Held:` line, and a synced record a `Record updated:` line:
+`Already built:` and `Adapted:` (one per group, repeatable) and one `Revise:` line, which carries
+every revised group, separated by `;`, because the block takes that field once:
+
+```
+📋 NEXT WAVE PLANNED — <Next wave card>
+Parent: <parent>
+Wave size: 3
+Filed: <key (Todo), key (Backlog), or none>
+Held: group 25 — needs <the unmet need, named>
+Already built: group 23 — <card or PR>
+Adapted: group 24 — `ops/old.py` is now `ops/new.py`
+Revise: group 26 — its table was replaced by the key-pair store
+Record updated: group 27 was added to tasks.md
+```
 
 ## Refresh
 
@@ -320,7 +435,8 @@ An agent that cannot run commands or commit (a chat agent) still owns the conver
 2. Draft the change as text, artifact by artifact, using the shapes in `references/change-bar.md`
    (the CLI's own templates, reproduced there).
 3. File **one** card (MCP mode: through `work_item.item.file`) to the lander (the seat or team the requester names; none named: undelegated), holding the drafted
-   files verbatim, the change id, and the deliverable "the change is in the store and
+   files verbatim, the change id, and the deliverable "the change is in the store, its pull request
+   is opened through `repository.pull_request.open` (never `gh pr create`) and
    `openspec validate <id> --strict` passes". That card is the only one filed now.
 4. Tell the requester the build cards follow once the change merges, and who files them.
 

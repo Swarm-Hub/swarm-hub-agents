@@ -469,7 +469,7 @@ class SpecAsksWhatShouldWait(unittest.TestCase):
                        "<!-- group-hold: <condition> (<who>, <date>) -->", "`waiting-on-owner`",
                        "`wave_size: N` line"):
             self.assertIn(needle, text)
-        self.assertNotIn("programme", text.lower())
+        # SWC-25185: the skill now writes the programme record, so the old "no programme" guard is gone.
 
     def test_intake_and_spec_read_one_shared_reference(self):
         a = (SKILL / "references" / "holds-and-filing.md").read_bytes()
@@ -480,6 +480,214 @@ class SpecAsksWhatShouldWait(unittest.TestCase):
         text = a.decode("utf-8")
         for needle in ("group-hold", "backlog-hold", "30 days", "register_overlaps", "request_key", "Read each card back"):
             self.assertIn(needle, text)
+
+
+def record(groups, wave_size=3, parent="P1"):
+    return {"parent": parent, "spec": "openspec/changes/x", "wave_size": wave_size, "groups": groups}
+
+
+class ProgrammeRecord(unittest.TestCase):
+    """Specs: "The spec skill writes and reads the programme record" (four scenarios) and "The spec
+    skill opens its pull request through the platform" (two)."""
+
+    def plan(self, rec, **kw):
+        groups, size, sets = waves.record_groups(rec)
+        return waves.plan_report(groups, sets["filed"], sets["merged"],
+                                 waves.parse_wave_size(kw.get("size", size)))
+
+    def test_planned_group_with_merged_needs_is_chosen(self):  # scenario: Next wave
+        rec = record([{"number": 1, "title": "A", "state": "merged", "card": "c1"},
+                      {"number": 2, "title": "B", "needs": [1]},
+                      {"number": 3, "title": "C", "needs": [2]}])
+        self.assertEqual([g["num"] for g in self.plan(rec)["file"]], [2])
+
+    def test_held_group_is_skipped_with_its_hold_and_a_filed_one_is_not_chosen_again(self):
+        rec = record([{"number": 1, "title": "A", "state": "filed", "card": "c1"},
+                      {"number": 2, "title": "B", "state": "held", "hold": "after the trial (lead, 1 Dec)"},
+                      {"number": 3, "title": "C"}])
+        out = self.plan(rec)
+        self.assertEqual([g["num"] for g in out["file"]], [3])
+        self.assertEqual(out["held"], [{"num": 2, "title": "B", "condition": "after the trial (lead, 1 Dec)"}])
+
+    def test_wave_size_is_honoured(self):
+        rec = record([{"number": n, "title": str(n)} for n in range(1, 6)], wave_size=2)
+        self.assertEqual(len(self.plan(rec)["file"]), 2)
+        rec["groups"][0]["state"], rec["groups"][0]["card"] = "filed", "c1"
+        self.assertEqual([g["num"] for g in self.plan(rec)["file"]], [2])
+
+    def test_cli_plans_from_a_record_and_picks_the_parents_record_from_a_list(self):
+        recs = [record([{"number": 1, "title": "A"}], parent="P1"), record([{"number": 1, "title": "Z"}], parent="P2")]
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "r.json"
+            f.write_text(json.dumps(recs))
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                self.assertEqual(waves.main(["plan", "--record", str(f), "--parent-id", "P2", "--report"]), 0)
+            out = json.loads(buf.getvalue())
+            self.assertEqual((out["source"], out["file"][0]["title"]), ("record", "Z"))
+            with contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(waves.main(["plan", "--record", str(f), "--parent-id", "P9"]), 2)
+
+    def test_skill_writes_the_record_asks_for_approval_and_reads_it_for_next_wave(self):
+        skill = flat(SKILL / "SKILL.md")
+        for needle in ("`programmes.programme.write` with `orchestrator_id`, `parent`",
+                       "`programme` and `group` on `work_item.item.file`",  # scenario: A parent is filed
+                       "Approve this programme for automatic next waves?",  # scenario: the person is the lead
+                       "Call `programmes.approval.give` only on A",
+                       "reads `approved: true`",  # already approved: the question is skipped
+                       "ask nothing and call no approval",
+                       "only a lead approves; your lead approves it",
+                       "plan --record <file>", "Say the plan came from the programme record",  # Next wave
+                       "this programme has no record yet; the runner writes one on its next pass",  # no record
+                       "do not fall back to the checklist"):
+            self.assertIn(needle, skill)
+
+    def test_approve_question_sits_only_on_the_not_yet_approved_path(self):
+        skill = flat(SKILL / "SKILL.md")
+        self.assertEqual(skill.count("Approve this programme"), 1)
+        self.assertLess(skill.index("reads `approved: true`"), skill.index("Approve this programme"))
+        self.assertLess(skill.index("ask nothing and call no approval"), skill.index("Otherwise ask the person"))
+
+    def test_skill_lands_through_the_platform_and_reports_a_refusal(self):
+        skill = flat(SKILL / "SKILL.md")
+        for needle in ("`repository.pull_request.open`", "once they confirm it",  # scenario: A spec is landed
+                       "No repository … in this workspace", "Pull request actions are not on for this workspace",
+                       "open nothing another way: no `gh pr create`, no token asked for"):  # scenario: refused
+            self.assertIn(needle, skill)
+        self.assertNotIn("a reviewed pull request from your shell", skill)
+        self.assertNotIn("stays a pull request opened", skill)
+
+    def test_contract_carries_the_actions_and_the_kind_and_no_spec_pr_direct_line(self):
+        c = json.loads((SKILL / "contract.json").read_text("utf-8"))
+        for a in ("programmes.programme.write", "programmes.approval.give", "repository.pull_request.open"):
+            self.assertIn(a, c["actions"])
+        self.assertIn("list:programmes", c["kinds"])
+        self.assertFalse(any("spec pull request" in d.lower() or "Landing a spec" in d for d in c["direct"]))
+
+
+class StaleRecordSync(unittest.TestCase):
+    """SWC-27735: a stale programme record is brought into line with programmes.programme.sync, which
+    an agent may call; the person-only write stays for a new parent's first write."""
+
+    def step(self):
+        skill = flat(SKILL / "SKILL.md")
+        start = skill.index("**When `tasks.md` disagrees with the record.**")
+        return skill[start:skill.index("Without a platform:", start)]
+
+    def test_the_stale_record_step_syncs_and_never_writes(self):
+        step = self.step()
+        self.assertIn("`action_run` `programmes.programme.sync` with `orchestrator_id` and `parent` only", step)
+        self.assertNotIn("programmes.programme.write", step)
+
+    def test_the_step_checks_the_read_back_and_stops_with_the_platforms_words(self):
+        step = self.step()
+        for needle in ("read the record back", "the result's `changed`",
+                       "each group filed or merged before is still filed or merged",
+                       "the programme's `approved` reads as before", "`Record updated: <what changed>`",
+                       "When the answer is `Nothing changed: …`", "quote the platform's words, file nothing"):
+            self.assertIn(needle, step)
+
+    def test_mode_table_and_contract_name_both_actions_and_the_first_write_stays(self):
+        skill = flat(SKILL / "SKILL.md")
+        row = next(line for line in (SKILL / "SKILL.md").read_text("utf-8").splitlines()
+                   if line.startswith("| The programme record |"))
+        self.assertIn("`programmes.programme.sync`", row)
+        self.assertIn("`programmes.programme.write` (once, after the parent files)", row)
+        self.assertIn("`action_run` `programmes.programme.write` with `orchestrator_id`, `parent`", skill)
+        actions = json.loads((SKILL / "contract.json").read_text("utf-8"))["actions"]
+        self.assertIn("programmes.programme.sync", actions)
+        self.assertIn("programmes.programme.write", actions)
+
+
+class AdaptNextWave(unittest.TestCase):
+    """SWC-25796: Next wave adapts each picked group to what the earlier waves built before filing it.
+    The fixture is the 17 Dec 2026 programme: group 23 was built under split cards, group 24's path
+    moved, group 26's deliverable changed, group 27 is unchanged."""
+
+    def picked(self):
+        rec = record([{"number": n, "title": f"G{n}"} for n in (23, 24, 26, 27)], wave_size=4)
+        groups, size, sets = waves.record_groups(rec)
+        return waves.plan_report(groups, sets["filed"], sets["merged"], waves.parse_wave_size(size))["file"]
+
+    FINDINGS = {
+        "23": {"built_by": "SWC‑25177 and SWC‑25178 (split cards)"},
+        "24": {"stale": ["ops/old/keys.py"], "moved": {"ops/old/keys.py": "ops/keys/store.py"},
+               "changes": ["its prerequisite shipped as the key-pair store"]},
+        "26": {"revise": "its table was replaced by the key-pair store"},
+    }
+
+    def test_already_built_files_nothing_and_says_by_what(self):
+        out = waves.adapt_wave(self.picked(), self.FINDINGS)
+        self.assertNotIn(23, [g["num"] for g in out["file"]])
+        self.assertIn("Already built: group 23 — SWC‑25177 and SWC‑25178 (split cards)", out["lines"])
+
+    def test_adapted_is_filed_with_what_changed(self):
+        out = waves.adapt_wave(self.picked(), self.FINDINGS)
+        g24 = next(g for g in out["file"] if g["num"] == 24)
+        self.assertEqual(g24["moved"], {"ops/old/keys.py": "ops/keys/store.py"})
+        self.assertIn("Adapted: group 24 — `ops/old/keys.py` is now `ops/keys/store.py`; "
+                      "its prerequisite shipped as the key-pair store", out["lines"])
+
+    def test_revise_files_nothing_and_unchanged_is_filed_as_planned(self):
+        out = waves.adapt_wave(self.picked(), self.FINDINGS)
+        self.assertEqual([g["num"] for g in out["file"]], [24, 27])
+        self.assertEqual(out["lines"][-1], "Revise: group 26 — its table was replaced by the key-pair store")
+        self.assertEqual({g["num"]: g["outcome"] for g in out["groups"]},
+                         {23: "already-built", 24: "adapted", 26: "revise", 27: "as-planned"})
+
+    def test_a_lost_path_is_a_revise_and_several_revises_share_one_line(self):
+        out = waves.adapt_wave(self.picked(), {"24": {"stale": ["ops/gone.py"]}, "26": {"revise": "reordered"}})
+        revise = [line for line in out["lines"] if line.startswith("Revise:")]
+        self.assertEqual(revise, ["Revise: group 24 — `ops/gone.py` gone from main, new home not found; group 26 — reordered"])
+        self.assertEqual([g["num"] for g in out["file"]], [23, 27])
+
+    def test_a_keyword_only_register_answer_is_noted_on_the_groups_adapted_line(self):
+        found = {"23": {"built_by": "register `same`: key-pair store", "register": "keyword-only"},
+                 "24": {"moved": {"ops/a.py": "ops/b.py"}, "register": "keyword-only"},
+                 "27": {"register": "keyword-only"}}
+        out = waves.adapt_wave(self.picked(), found)
+        self.assertEqual(out["lines"], [
+            "Already built: group 23 — register `same`: key-pair store",
+            "Adapted: group 23 — " + waves.KEYWORD_ONLY,
+            "Adapted: group 24 — `ops/a.py` is now `ops/b.py`; " + waves.KEYWORD_ONLY,
+            "Adapted: group 27 — " + waves.KEYWORD_ONLY,
+        ])
+        self.assertEqual({g["num"]: g["outcome"] for g in out["groups"]},
+                         {23: "already-built", 24: "adapted", 26: "as-planned", 27: "as-planned"})
+        self.assertEqual([g["num"] for g in out["file"]], [24, 26, 27])
+
+    def test_cli_reads_the_plan_report_and_the_findings(self):
+        with tempfile.TemporaryDirectory() as d:
+            plan, found = Path(d) / "plan.json", Path(d) / "found.json"
+            plan.write_text(json.dumps({"file": self.picked(), "held": [], "status": "ok"}))
+            found.write_text(json.dumps(self.FINDINGS))
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                self.assertEqual(waves.main(["adapt", str(plan), "--findings", str(found)]), 0)
+            self.assertEqual([g["num"] for g in json.loads(buf.getvalue())["file"]], [24, 27])
+            for bad_plan, bad_found in (({"file": self.picked()}, []), ({"file": self.picked()}, {"23": "built"}),
+                                        ({"held": []}, {}), ([{"title": "no num"}], {})):
+                plan.write_text(json.dumps(bad_plan))
+                found.write_text(json.dumps(bad_found))
+                with contextlib.redirect_stderr(io.StringIO()):
+                    self.assertEqual(waves.main(["adapt", str(plan), "--findings", str(found)]), 2)
+
+    def test_skill_carries_the_adapt_step_and_the_block_lines(self):
+        skill = flat(SKILL / "SKILL.md")
+        for needle in ("### Adapt (mandatory, before each ready group is filed)", "Run **Adapt** (below)",
+                       "Read what was built.", "Already built?", "Still true?", "Adapt or ask.", "Show it.",
+                       "split cards (`<n>a`/`<n>b`)", "`scripts/waves.py stale`",
+                       "`Already built: group <n> — <card or PR>`", "`Adapted: group <n> — <what changed since the plan>`",
+                       "the loop sends to the factory's lead", "one `Revise:` line",
+                       "scripts/waves.py adapt <plan.json> --findings <findings.json>",
+                       "Why waves: a plan written weeks ago is stale by its later groups.",
+                       "Without that check, filing everything at once with dependencies would be just as good.",
+                       "Search three sources", "**feature register**", "`register_overlaps` with the group's deliverable text",
+                       "A `same` hit in the register is built.", "register answers keyword-only", "`register: \"keyword-only\"`"):
+            self.assertIn(needle, skill)
+        # The reason opens Next wave, before its filing instructions.
+        nw = skill[skill.index("## Next wave"):]
+        self.assertLess(nw.index("Why waves:"), nw.index("`next wave <feature parent>`"))
 
 
 if __name__ == "__main__":

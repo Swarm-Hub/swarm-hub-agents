@@ -1,0 +1,345 @@
+{
+  "generated_at": "2026-10-10T13:45:00Z",
+  "workspace": "acme",
+  "factory": {
+    "name": "web",
+    "workspace": "acme",
+    "source": "repository",
+    "first": true
+  },
+  "settings": {
+    "owner": "alice"
+  },
+  "flow_health": {
+    "factory_id": "3b0c6f8e-2a71-4c2e-9d1a-5e8f0b7c4d21",
+    "evaluated_at": "2026-10-10T13:40:00Z",
+    "age_minutes": 5,
+    "current": true,
+    "silence_limit_minutes": 30,
+    "verdict": {
+      "state": "attention",
+      "signals": [
+        "review-wait"
+      ],
+      "not_applicable": [
+        {
+          "signal": "loop-alive",
+          "reason": "the factory has no loop"
+        }
+      ]
+    },
+    "areas": {
+      "flow": {
+        "state": "attention",
+        "signals": [
+          "review-wait"
+        ],
+        "not_applicable": []
+      },
+      "machinery": {
+        "state": "ok",
+        "signals": [],
+        "not_applicable": [
+          {
+            "signal": "loop-alive",
+            "reason": "the factory has no loop"
+          }
+        ]
+      }
+    },
+    "signals": {
+      "paused": false,
+      "signals": {
+        "review-wait": {
+          "title": "Review waiting",
+          "unit": "minutes",
+          "area": "flow",
+          "mode": "alert",
+          "threshold": 60,
+          "value": 140,
+          "state": "breach"
+        },
+        "merge-wait": {
+          "title": "Merge waiting",
+          "unit": "minutes",
+          "area": "flow",
+          "mode": "alert",
+          "threshold": 60,
+          "value": 12,
+          "state": "ok"
+        },
+        "rework-loops": {
+          "title": "Rework loops",
+          "unit": "count",
+          "area": "flow",
+          "mode": "record",
+          "threshold": 3,
+          "value": 0,
+          "state": "ok"
+        },
+        "loop-alive": {
+          "title": "Loop heartbeat",
+          "unit": "minutes",
+          "area": "machinery",
+          "mode": "alert",
+          "threshold": 15,
+          "value": null,
+          "state": "n/a",
+          "reason": "the factory has no loop"
+        }
+      }
+    }
+  },
+  "incidents": [
+    {
+      "id": "6d1f3c2a-0b6e-4f4e-9c51-3f0d3c9a1b20",
+      "signal": "review-wait",
+      "began_at": "2026-10-10T12:30:00Z",
+      "opened_at": "2026-10-10T12:40:00Z",
+      "acknowledged_at": null
+    }
+  ],
+  "cost": {
+    "period": "7d",
+    "total_usd": 41.5,
+    "metered_usd": 6.25,
+    "subscription_usd": 35.25,
+    "list_price_usd": 212.8
+  },
+  "questions": {
+    "open": 3,
+    "may_answer": [
+      {
+        "label": "Q2",
+        "card": {
+          "key": "ACME-105",
+          "title": "Split the API into two services?"
+        },
+        "question": "Split now, or after the billing work lands?",
+        "answer_role": "member",
+        "opened_at": "2026-10-10T09:15:00Z",
+        "due_at": "2026-10-11T09:15:00Z"
+      },
+      {
+        "label": "Q1",
+        "card": {
+          "key": "ACME-104",
+          "title": "Choose an error-tracking vendor"
+        },
+        "question": "Which error-tracking vendor do we take?",
+        "answer_role": "lead",
+        "opened_at": "2026-10-08T16:00:00Z"
+      }
+    ]
+  },
+  "waiting": [
+    {
+      "kind": "step",
+      "id": "7a2e9c41-5b3d-4e8f-a1c6-0d9b2f4e8a13",
+      "title": "Rotate the deploy key",
+      "card": {
+        "key": "ACME-106",
+        "title": "Password reset emails"
+      },
+      "pr": null,
+      "level": "admin",
+      "waits_on": "admin",
+      "opened_at": "2026-10-09T13:45:00Z",
+      "due_at": "2026-10-10T09:00:00Z",
+      "overdue": true
+    },
+    {
+      "kind": "question",
+      "id": "c4d8e2a6-1f3b-4a5c-9e7d-2b6f0a8c4e19",
+      "title": "Q2: Split now, or after the billing work lands?",
+      "card": {
+        "key": "ACME-105",
+        "title": "Split the API into two services?"
+      },
+      "pr": null,
+      "level": "member",
+      "waits_on": "member",
+      "opened_at": "2026-10-10T09:15:00Z",
+      "due_at": "2026-10-11T09:15:00Z",
+      "overdue": false
+    }
+  ],
+  "programmes": [
+    {
+      "id": "e1b7c3d9-4a2f-4c8e-b6d0-5f3a9e1c7b24",
+      "parent": {
+        "key": "ACME-100",
+        "title": "Checkout rebuild"
+      },
+      "approved": true,
+      "groups": [
+        {
+          "number": 1,
+          "title": "Cart",
+          "state": "merged",
+          "hold": null
+        },
+        {
+          "number": 2,
+          "title": "Payment",
+          "state": "filed",
+          "hold": null,
+          "card": {
+            "key": "ACME-101"
+          }
+        },
+        {
+          "number": 3,
+          "title": "Receipts",
+          "state": "planned",
+          "hold": null
+        },
+        {
+          "number": 4,
+          "title": "Refunds",
+          "state": "held",
+          "hold": "waits for the billing work"
+        }
+      ]
+    }
+  ],
+  "rulings": [
+    {
+      "kind": "ruling",
+      "id": "9f3c1a7e-2d4b-4e6a-8c0f-1b5d7e9a3c46",
+      "scope": "factory",
+      "text": "Close-outs before new programmes",
+      "reason": "three programmes stalled at their last card",
+      "by": "dana",
+      "at": "2026-10-10T11:00:00Z",
+      "status": "current"
+    },
+    {
+      "kind": "decision",
+      "id": "2b8d4f0a-6c1e-4a3b-9d5f-7e0c2a4b6d81",
+      "card": {
+        "key": "ACME-103",
+        "title": "Logs"
+      },
+      "label": "Q1",
+      "question": "Keep logs for 30 or 90 days?",
+      "answer": "A",
+      "answer_text": "30 days",
+      "reason": "the customer asked for the shorter one",
+      "by": "alice",
+      "by_default": false,
+      "at": "2026-10-09T15:30:00Z"
+    },
+    {
+      "kind": "ruling",
+      "id": "5e0a2c8f-3b7d-4f1e-a9c4-6d2b8f0e4a57",
+      "scope": "workspace",
+      "text": "No new vendor without an approved card",
+      "reason": "every vendor is a cost and a data processor",
+      "by": "alice",
+      "at": "2026-10-01T10:00:00Z",
+      "status": "replaced",
+      "replaced_by": "9f3c1a7e-2d4b-4e6a-8c0f-1b5d7e9a3c46"
+    }
+  ],
+  "cards": [
+    {
+      "id": "ACME-101",
+      "title": "Checkout button misaligned on mobile",
+      "state": "Todo",
+      "state_type": "unstarted",
+      "labels": [],
+      "updated_at": "2026-10-10T12:00:00Z"
+    },
+    {
+      "id": "ACME-104",
+      "title": "Choose an error-tracking vendor",
+      "state": "Backlog",
+      "state_type": "backlog",
+      "labels": [],
+      "updated_at": "2026-10-09T16:00:00Z"
+    },
+    {
+      "id": "ACME-105",
+      "title": "Split the API into two services?",
+      "state": "Backlog",
+      "state_type": "backlog",
+      "labels": [],
+      "updated_at": "2026-10-10T09:15:00Z"
+    },
+    {
+      "id": "ACME-106",
+      "title": "Password reset emails",
+      "state": "In Review",
+      "state_type": "started",
+      "labels": [],
+      "updated_at": "2026-10-10T13:00:00Z"
+    }
+  ],
+  "prs": [
+    {
+      "repo": "acme/web",
+      "number": 311,
+      "title": "Password reset emails",
+      "state": "open",
+      "draft": false,
+      "card": "ACME-106",
+      "labels": [],
+      "review_requests": [
+        "alice"
+      ],
+      "updated_at": "2026-10-10T13:00:00Z"
+    }
+  ],
+  "unread": [
+    {
+      "source": "holders",
+      "reason": "who holds a card is not read: list kind stuck_cards gives none"
+    }
+  ],
+  "read_via": {
+    "cards": "list kind work",
+    "prs": "list kind prs",
+    "flow_health": "list kind flow_health",
+    "incidents": "list kind incidents",
+    "cost": "workspace_overview",
+    "questions": "list kind questions",
+    "waiting": "list kind factory_waiting",
+    "programmes": "list kind programmes",
+    "rulings": "list kind rulings"
+  },
+  "advisor": {
+    "proposals": [
+      {
+        "id": "p1",
+        "age_seconds": 172800,
+        "state": "open"
+      },
+      {
+        "id": "p2",
+        "age_seconds": 777600,
+        "state": "open"
+      },
+      {
+        "id": "p3",
+        "age_seconds": 432000,
+        "state": "open"
+      },
+      {
+        "id": "p0",
+        "state": "applied",
+        "age_seconds": 3456000
+      }
+    ],
+    "state": {
+      "enabled": true,
+      "last_run": {
+        "started_at": "2026-10-10T05:52:00Z",
+        "ended_at": "2026-10-10T06:00:00Z",
+        "outcome": "completed",
+        "proposals": 3,
+        "reason": null
+      }
+    }
+  }
+}
