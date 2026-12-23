@@ -5,15 +5,27 @@ Factory status — acme — as of Sat 10 Oct 2026 13:45 UTC
 - cards: Backlog 2 · Todo 1 · In Review 1
 - PRs: 1 open (0 draft) · 1 at the owner's gate · 0 merged in 24 h
 - cost 7 d: $41.50 (API $6.25, subscriptions $35.25) · basis: money spent, API cost plus subscription share, USD · list price $212.80
-- read via: cards ← list kind work · cost ← workspace_overview · flow_health ← list kind flow_health · incidents ← list kind incidents · prs ← list kind prs · questions ← list kind questions
+- read via: cards ← list kind work · cost ← workspace_overview · flow_health ← list kind flow_health · incidents ← list kind incidents · programmes ← list kind programmes · prs ← list kind prs · questions ← list kind questions · rulings ← list kind rulings · waiting ← list kind factory_waiting
 Not read (answer is partial):
 - holders: who holds a card is not read: list kind stuck_cards gives none
+- advisor: not in the snapshot; not read
+- role_scorecards: not in the snapshot; not read
 Incidents open:
 - review-wait — open since 12:40, not acknowledged
 Open questions you may answer:
 - ACME-104 Q1: Which error-tracking vendor do we take? — lead level, open 46 h
 - ACME-105 Q2: Split now, or after the billing work lands? — member level, open 4 h, due Sun 11 Oct 09:15
 - open questions: 3 in all, 2 you may answer
+Waiting, by level:
+- task ACME-106 Rotate the deploy key — waits on admin, open 24 h, overdue
+- question ACME-105 Q2: Split now, or after the billing work lands? — waits on member, open 4 h
+Programmes:
+- ACME-100 Checkout rebuild — approved; groups: planned 1 · held 1 · filed 1 · merged 1
+- held: §4 waits for the billing work
+Newest rulings:
+- 11:00 Close-outs before new programmes — three programmes stalled at their last card (dana)
+- Fri 9 Oct 15:30 ACME-103 Q1 Keep logs for 30 or 90 days? answered A (30 days) — the customer asked for the shorter one (alice)
+- Thu 1 Oct 10:00 No new vendor without an approved card — every vendor is a cost and a data processor (alice), replaced
 Waiting on the owner (needs:owner): none
 Waiting on the architect (needs:architect): none
 Stuck (no update for 24 h): none

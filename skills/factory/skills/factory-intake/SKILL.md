@@ -168,7 +168,8 @@ as a comment, and stop. Do not file around it.
    `team` (from `list` kind `options`, read `options.teams`), `title`, `description`, `state`,
    `labels`, `repo` and `project` (by name, when the team's tracker takes them), `blocked_by`
    for a blocking card, and `request_key` set to the `Dedup key`, so a retry files nothing and
-   returns the first card. For a person the first call returns a preview and changes nothing: show
+   returns the first card. Also send `overlap_read`: the `read_id` of the register read from the
+   re-check just before filing (none when the register was not read). For a person the first call returns a preview and changes nothing: show
    it, and call again with its confirmation only after they say yes. For an agent the call runs when
    its grants cover it; otherwise it returns an approval request (`approval_id` and a link), which
    you report as waiting for a workspace admin, never as a filed card. Set no delegate yet: read the card back first (below).

@@ -127,7 +127,7 @@ class FrontDoorQuestions(unittest.TestCase):
         self.assertEqual(len(rows), 1)
         self.assertIn("`/factory questions`", rows[0])
         self.assertIn("answer Q2 on <card> with B", rows[0])
-        self.assertIn("questions waiting on them to answer", self.t.splitlines()[2])
+        self.assertIn("itself it answers open questions ('/factory questions')", self.t.splitlines()[2])
         self.assertIn('A general "what needs me" stays a status question', " ".join(self.t.split()))
 
     def test_both_reads_name_the_factory_and_one_has_may_answer(self) -> None:
@@ -210,6 +210,11 @@ class IntakeFiling(unittest.TestCase):
         self.assertIn("show it now and ask again before\n   anything else", self.t)
         self.assertIn("Never decide that override\n   yourself.", self.t)
 
+    def test_register_read_id_is_sent_as_overlap_read(self) -> None:
+        self.assertIn("Also send `overlap_read`: the `read_id` of the register read", self.t)
+        self.assertIn("as `overlap_read`", text("factory-intake", "references/holds-and-filing.md"))
+        self.assertIn("as `overlap_read`", text("factory-spec"))
+
     def test_an_agents_request_is_never_reported_as_filed(self) -> None:
         self.assertIn("never as a filed card", self.t)
 
@@ -220,11 +225,13 @@ class SpecFiling(unittest.TestCase):
         self.assertIn("`register_overlaps` with the Project's id", t)
         self.assertIn("In MCP mode each card is one `action_run` call with `work_item.item.file`", t)
 
-    def test_landing_without_a_spec_pr_action_is_named_as_direct(self) -> None:
+    def test_landing_opens_the_spec_pr_through_the_platform_action(self) -> None:
         t = text("factory-spec")
-        self.assertIn("The contract has no spec pull request action yet", t)
+        self.assertIn("`repository.pull_request.open`", t)
+        self.assertNotIn("The contract has no spec pull request action yet", t)
         decl = json.loads(text("factory-spec", "contract.json"))
-        self.assertTrue(any(step.startswith("Landing a spec change") for step in decl["direct"]))
+        self.assertIn("repository.pull_request.open", decl["actions"])
+        self.assertFalse(any(step.startswith("Landing a spec change") for step in decl["direct"]))
 
 
 class StatusReads(unittest.TestCase):

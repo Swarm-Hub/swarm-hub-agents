@@ -17,6 +17,11 @@ A snapshot read **now**, with its optional `settings` (the keys of `DEFAULTS` in
 | `flow_health` | yes with `factory` | the factory's row of the health read, as the read gives it: `evaluated_at`, `age_minutes`, `current`, `silence_limit_minutes`, `verdict` (`state`, `signals`, `not_applicable`; `null` when the row has none), `areas` (each area's verdict), `signals` (the reading document: each signal's name mapped to its entry with `title`, `unit`, `area`, `state`, `value`, `threshold`, `refs`, `unknown_sources`, `reason`), and `incidents` (the factory's open incidents the row carries) |
 | `cost` | yes with `factory` | one period's `total_usd`, `metered_usd`, `subscription_usd`, `list_price_usd`, `subscription_other_currencies`, and `period`: `7d` for a factory's report, `today` when omitted |
 | `questions` | yes with `factory` | `open` (the count of every open question of the factory) and `may_answer` (those the caller may answer: `label`, `card` `key`, `question`, `answer_role`, `opened_at`, `due_at`) |
+| `waiting` | yes with `factory` | the factory's open items and the level each waits on, as `list` kind `factory_waiting` with `orchestratorId` gives them: `kind`, `id`, `title`, `card` `key`, `pr` (`repo`, `number`), `waits_on`, `opened_at`, `due_at`, `overdue` |
+| `programmes` | yes with `factory` | the factory's programmes in the factory's order: `parent` (`key`, `title`), `approved`, and `groups` (`number`, `title`, `state`, `hold`, `card`) |
+| `rulings` | yes with `factory` | the first page of the factory's rulings, newest first: a standing ruling's `kind` `ruling`, `text`, `reason`, `by`, `at`, `status` (`current` or `replaced`); an answered decision's `kind` `decision`, `card` `key`, `label`, `question`, `answer`, `answer_text`, `reason`, `by`, `by_default`, `at` |
+| `advisor` | yes with `factory` | `proposals`: the rows of `list` kind `advisor_proposals` with `orchestratorId` as they come, open ones first then past ones, each with `state` and `age_seconds`; `state`: `list` kind `advisor_state` with `orchestratorId`: `enabled`, and `last_run` (the run's row: `ended_at`, `outcome`, …) or null |
+| `role_scorecards` | yes with `factory` | the rows of `list` kind `role_scorecards` with `factory_id`: `template`, `roles`, `computed_at`, and `measures` (a map: `value`, `people`, `flag`, `unreadable` or `not_applicable` with `reason`); `[]` when the factory has none |
 | `gate_mode` | when the gate mode was read | one line, the Project's gate mode in the settings' own words |
 | `overlaps` | when the register was read | pairs of cards, PRs or planned areas on the same ground: `a`, `b`, `note` |
 | `fleet` | when the settings name `fleet` | `seats` (`name`, `status`: available/capped/disabled, `quota_5h`, `quota_week` as %), `rail_errors` (`at`, `rail`, `message`) |
@@ -25,7 +30,11 @@ A snapshot read **now**, with its optional `settings` (the keys of `DEFAULTS` in
 
 A source you could not read is **left out and named**, with the reason, under *Not read*. Never
 fill it from memory or an earlier answer. A snapshot with `factory` that lacks `flow_health`,
-`incidents`, `cost` or `questions` names each under *Not read* (`<source>: not in the snapshot; not read`).
+`incidents`, `cost`, `questions`, `waiting`, `programmes`, `rulings`, `advisor` or `role_scorecards` names each under *Not read*
+(`<source>: not in the snapshot; not read`). An `advisor` without its `state`, or on without its
+`proposals`, is named too (`advisor: the state (advisor.state.get) is not in the snapshot; not read`,
+`advisor: the proposals (advisor.proposals.list) are not in the snapshot; not read`), never `none open`. `waiting`, `programmes` and `rulings` read the platform,
+not the tracker: a workspace whose cards the platform alone holds still gets their sections.
 
 ## Definitions
 
@@ -73,6 +82,28 @@ Times below are `HH:MM` when today (local), `Day D Mon HH:MM` otherwise.
    <answer_role> level, open <age>, due <time>`, oldest first, then the last line, never trimmed,
    `open questions: <open> in all, <n> you may answer`. With none to answer, `Open questions you may
    answer: none` and the same count line. Questions under *Not read* get no section and no count.
+3b. **Waiting, by level** (when `waiting` was read): every open item of the factory,
+   `<kind> <card or pr> <title> — waits on <waits_on>, open <age>[, overdue]`, oldest first; the card's
+   key, else the pull request as `<repo>#<n>`; `overdue` only when the row says so.
+3c. **Programmes** (when `programmes` was read): one line per programme in the factory's order,
+   `<parent key> <parent title> — approved|not approved; groups: <state> <n> · …` (states in the order
+   planned, held, filed, merged, then any other; none counted is left out), then each held group as its
+   own line, `held: §<number> <hold>`.
+3d. **Newest rulings** (when `rulings` was read): the newest five, `<when> <text> — <reason> (<who>)`,
+   newest first. An answered decision's text is `<card> <label> <question> answered <letter> (<answer_text>)`;
+   an empty reason reads `no reason given`; `<who>` is the read's `by`, or `by default` for a decision
+   taken by default; a replaced ruling ends `, replaced`.
+3e. **Advisor** (when `advisor` was read): one line, by case: advisor on with open proposals,
+   `<n> open, the oldest <age>; last run <time>, <outcome>` (only rows whose `state` is `open` count; the
+   oldest from their largest `age_seconds`, written in days from 48 h); on with none open,
+   `none open; last run <time>, <outcome>` (`no run yet` when it never ran). `<time>` is the last run's
+   `ended_at`, and `<outcome>` its value with `_` as spaces (`nothing to propose`); off, `the advisor is off`. Applying or dismissing is not done here.
+3f. **Role scorecards** (when `role_scorecards` was read and has rows): one line per role,
+   `<Role>: <headline> (people's <figure>); flagged: <measure names>`. The headline is the planner's
+   `first_time_ship` (people's figure beside it, or `too few`) and the verifier's `settled_share`; a headline
+   that is unreadable or not applicable says so with its reason. A card whose `computed_at` is more than a day
+   old ends `; not current (computed <age> ago)`. No rows gives no line. A record only: no incident, no notice.
+   Each of 3b to 3f under *Not read* gets no section, never `none`.
 4. **Waiting on the owner (`owner_label`)**: open cards with the label,
    `<id> <title> (<state>, <delegate or "no delegate">) — last update <time>`, oldest first.
 5. **Waiting on the architect (`architect_label`)**: the same shape.
@@ -144,6 +175,39 @@ missing title).
   `incidents open: not in the health read`, never `none`.
 * Last, the reads and the time: `(list kind orchestrator_repo_factory, list kind flow_health, <time>)`,
   the first only when the repository settled the factory, leaving out a read that failed.
+
+## The check-in
+
+`scripts/status.py checkin` renders the factory skill's check-in (`references/check-in.md` of the
+`factory` skill) from a snapshot of `factory`, `platform_url` (the portal address), `waiting` (the rows
+of `list` kind `waiting` with `orchestratorId`), `questions` (the rows of `list` kind `questions` with
+`orchestratorId` and `may_answer` true, for each question's `options` and `default_letter`),
+`people_queue` (`"off"` when the waiting read was refused because the people queue is off), `answered`
+and `unread`.
+
+* The factory line (no line on how to change it).
+* One numbered item per row, oldest first: `<n>. <kind> <card or pr> <title> — <level> level, open
+  <age>, due <time>[, overdue]`, then, indented:
+  * a `question`: its options as `<letter>) <text>`, the raiser's recommendation first (the option whose
+    text says "(recommended)", else `default_letter`, marked `(recommended)`; else no mark, letter order),
+    then `answer: a letter, and a reason if you like`;
+  * a `task` (a row of kind `task`, or of kind `step` from a platform not yet renamed; both are shown as
+    `task`): its `instructions` when the row carries them, `reopened: <detail>` when it has a `detail`,
+    `closes with: <action>` when the row's `answer` names one, then `answer: done or cannot, with a note`;
+  * every other kind: its `detail` when it has one, then `page: <platform_url><path>` for an answer
+    that is a page, else `answered in the portal: <repo>#<n> on <card>; not here`. No answer is offered.
+* Nothing waits: `Nothing waits on you in <factory>.`
+* `people_queue` off: `The people queue is not switched on for this workspace, so only questions were
+  read.`, then the questions as items (none: `No question is waiting on you.`).
+* `waiting` not read for another reason: `what waits on you could not be read (<reason>); nothing is
+  listed.`
+* `answered` (what the person answered this session): `Read back:`, then per answer
+  `Answered <letter> on <card> <label>[, reason kept: <reason>]` only when its `result` says `status`
+  answered with that letter and the fresh `waiting` no longer lists it; `Closed task <title>: <outcome>[,
+  note: <note>]` only when its `result` carries that `status` and the fresh read no longer lists it;
+  `<card> <label> already answered <letter>; yours is kept as a comment only`; `refused: <the platform's
+  words>; <item> is still open`; otherwise `not confirmed answered` (or `closed`).
+* Last, the reads and the time: `(list kind waiting, list kind questions, <time>)`.
 
 ## The cap
 

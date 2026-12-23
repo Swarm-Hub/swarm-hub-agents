@@ -55,6 +55,21 @@ carry is named under Not read: an unread flow health reading is never reported a
 alone. The verdict, the areas and whether the reading is current are the read's; the script computes none of them.
 A failed read, a reading that is not current and a row with no verdict each say so and never call the factory
 healthy.
+A factory's snapshot also carries ``waiting`` (the rows of `list` kind `factory_waiting`: ``kind``, ``title``,
+``card``, ``pr``, ``waits_on``, ``opened_at``, ``overdue``), ``programmes`` (the rows of `list` kind `programmes`:
+``parent``, ``approved``, ``groups`` with ``number``, ``state``, ``hold``) and ``rulings`` (the first page of `list`
+kind `rulings`) and ``advisor`` (``proposals``: the rows of `list` kind `advisor_proposals` as they come, open and
+past, each with ``state`` and ``age_seconds``; ``state``: `list` kind `advisor_state`, with ``enabled`` and
+``last_run`` (``ended_at``, ``outcome``) or null); each one missing is named under Not read, and so is an
+``advisor`` without its ``state``, or on without its ``proposals``; and ``role_scorecards`` (the rows of `list` kind
+`role_scorecards` with the factory's id: ``template``, ``roles``, ``computed_at`` and ``measures``, each measure
+``value``, ``people`` (the planner's baseline), ``flag`` and, when it has no figure, ``unreadable`` or
+``not_applicable`` with its ``reason``; a factory with none gives ``[]`` and no line). They read the platform, not the tracker, so a snapshot
+with no ``cards`` and no ``prs`` still renders them.
+``checkin`` renders the factory skill's check-in from ``factory``, ``platform_url``, ``waiting`` (the rows of `list`
+kind `waiting`), ``questions`` (the rows of `list` kind `questions` with ``may_answer``, for each question's options),
+``people_queue`` (``"off"`` when the waiting read was refused for that reason), ``answered`` (what the person answered,
+each with the action's ``result`` or the platform's ``refused`` words) and ``unread``.
 All of a person's factories are ``{"generated_at": ..., "workspace": ..., "factories": [<snapshot>, ...]}``:
 one section per factory, each rendered from its own snapshot, and no figure added across them.
 
@@ -113,9 +128,9 @@ SOURCE_WORDS = {"request": "your request", "choice": "your choice", "repository"
 CHANGE_LINE = 'To change it, say "use factory <name>"; that holds for this session only.'
 # What an all-factories snapshot may carry beside ``factories``: no source, so nothing is merged.
 ALL_FACTORIES_KEYS = {"factories", "generated_at", "workspace", "settings", "first"}
-# What a factory's report reads beside cards and PRs (skill scopes group 16); a factory snapshot without one
-# names it under Not read.
-FACTORY_SOURCES = ("flow_health", "incidents", "cost", "questions")
+# What a factory's report reads beside cards and PRs (skill scopes group 16; what waits, the programmes and the
+# rulings since factory-without-architect group 8); a factory snapshot without one names it under Not read.
+FACTORY_SOURCES = ("flow_health", "incidents", "cost", "questions", "waiting", "programmes", "rulings", "advisor", "role_scorecards")
 # The health read's verdict states that are not ok, worst first: an area in one of them is listed, in this order.
 # The verdict is the read's (the watch computes it once); this skill only orders and words it. A state not listed
 # here is still listed, after these, and never read as ok.
@@ -506,6 +521,208 @@ def question_parts(questions: object, now: datetime, when) -> tuple[list[str], s
     return lines, f"open questions: {total} in all, {len(mine)} you may answer"
 
 
+def _rows(value: object, source: str) -> list[dict]:
+    if not isinstance(value, list) or not all(isinstance(r, dict) for r in value):
+        raise ValueError(f"'{source}' must be the list of rows the read gave")
+    return value
+
+
+def _opened(row: dict, now: datetime) -> timedelta | None:
+    """How long an item has been open: from ``opened_at``, else the read's ``age_seconds``."""
+    if row.get("opened_at"):
+        return now - parse_ts(row["opened_at"])
+    secs = row.get("age_seconds")
+    if isinstance(secs, (int, float)) and not isinstance(secs, bool):
+        return timedelta(seconds=secs)
+    return None
+
+
+def kind_name(kind: object) -> str:
+    """A thing a person must do is a task. The platform is renaming the waiting read's kind from `step` to `task`
+    (person-inbox-and-nudges group 9) and gives the kind no alias, so both are read as a task."""
+    return "task" if kind == "step" else str(kind or "item")
+
+
+def item_ref(row: dict) -> str:
+    """The card key an item is about, else its pull request as ``owner/repo#n``."""
+    card, pr = row.get("card") or {}, row.get("pr") or {}
+    if isinstance(card, dict) and card.get("key"):
+        return str(card["key"])
+    if isinstance(pr, dict) and pr.get("repo") and pr.get("number") is not None:
+        return f"{pr['repo']}#{pr['number']}"
+    return ""
+
+
+def waiting_lines(rows: object, now: datetime) -> list[str]:
+    """One factory's open items (`list` kind `factory_waiting`), oldest first:
+    `<kind> <card or pr> <title> — waits on <level>, open <age>[, overdue]`. The level is the read's ``waits_on``
+    and overdue is the read's own flag: this skill works out neither."""
+    lines = []
+    for r in sorted(_rows(rows, "waiting"), key=lambda r: (r.get("opened_at") or "", str(r.get("id", "")))):
+        head = " ".join(x for x in (kind_name(r.get("kind")), item_ref(r), str(r.get("title") or "")) if x)
+        tail = [f"waits on {r.get('waits_on') or r.get('level') or 'no level'}"]
+        opened = _opened(r, now)
+        if opened is not None:
+            tail.append(f"open {age(opened)}")
+        if r.get("overdue") is True:
+            tail.append("overdue")
+        lines.append(f"{head} — {', '.join(tail)}")
+    return lines
+
+
+# A programme group's states, in the order a reader follows them (the platform's check constraint).
+GROUP_STATES = ("planned", "held", "filed", "merged")
+
+
+def programme_lines(rows: object) -> list[str]:
+    """One factory's programmes in the factory's order (`list` kind `programmes`, kept as the read gives them):
+    `<parent> <title> — approved|not approved; groups: <state> <n> · …`, then one `held: §<n> <hold>` per held
+    group."""
+    lines = []
+    for p in _rows(rows, "programmes"):
+        parent = p.get("parent") or {}
+        groups = [] if p.get("groups") is None else p["groups"]
+        if not isinstance(groups, list) or not all(isinstance(g, dict) for g in groups):
+            raise ValueError("'programmes[].groups' must be the list of the programme's groups")
+        tally: dict[str, int] = {}
+        for g in groups:
+            tally[str(g.get("state") or "unknown")] = tally.get(str(g.get("state") or "unknown"), 0) + 1
+        order = [s for s in GROUP_STATES if s in tally] + sorted(s for s in tally if s not in GROUP_STATES)
+        counts = " · ".join(f"{s} {tally[s]}" for s in order) or "none"
+        head = " ".join(x for x in (parent.get("key"), parent.get("title")) if x) or "programme"
+        lines.append(f"{head} — {'approved' if p.get('approved') is True else 'not approved'}; groups: {counts}")
+        for g in sorted(groups, key=lambda g: g.get("number") or 0):
+            if g.get("state") == "held":
+                lines.append(f"held: §{g.get('number', '?')} {g.get('hold') or 'no hold recorded'}")
+    return lines
+
+
+RULINGS_SHOWN = 5
+
+
+def ruling_text(r: dict) -> str:
+    """A standing ruling's text, or an answered decision as `<card> <Q<n>> <question> answered <letter> (<text>)`."""
+    if r.get("kind") == "decision":
+        card = r.get("card") or {}
+        head = " ".join(x for x in (card.get("key"), r.get("label"), r.get("question")) if x)
+        answer = f" answered {r['answer']}" if r.get("answer") else ""
+        if answer and r.get("answer_text"):
+            answer += f" ({r['answer_text']})"
+        return head + answer
+    return str(r.get("text") or "")
+
+
+def ruling_lines(rows: object, when) -> list[str]:
+    """The newest five of one factory's rulings (`list` kind `rulings`, first page): its answered decisions and
+    standing rulings with the workspace's, `<when> <text> — <reason> (<who>)`, a replaced one marked so."""
+    rows = sorted(_rows(rows, "rulings"), key=lambda r: r.get("at") or "", reverse=True)[:RULINGS_SHOWN]
+    lines = []
+    for r in rows:
+        who = "by default" if r.get("by_default") is True else str(r.get("by_name") or r.get("by") or "?")
+        stamp_ = f"{when(r['at'])} " if r.get("at") else ""
+        line = f"{stamp_}{ruling_text(r)} — {r.get('reason') or 'no reason given'} ({who})"
+        if r.get("status") == "replaced":
+            line += ", replaced"
+        lines.append(line)
+    return lines
+
+
+def advisor_gap(advisor: object) -> str | None:
+    """Why a snapshot's `advisor` cannot be reported, or None. Without the state the line cannot say on or off;
+    an advisor that is on without the proposals read would otherwise read "none open", a guess."""
+    if not isinstance(advisor, dict) or not isinstance(advisor.get("state"), dict):
+        return "the state (advisor.state.get) is not in the snapshot; not read"
+    if advisor["state"].get("enabled") is True and "proposals" not in advisor:
+        return "the proposals (advisor.proposals.list) are not in the snapshot; not read"
+    return None
+
+
+def advisor_line(advisor: dict, when) -> str:
+    """The factory's advisor in one line (`list` kinds `advisor_proposals` and `advisor_state`, kept under
+    `advisor.proposals` and `advisor.state`): `3 open, the oldest 9 days; last run <time>, <outcome>`,
+    `none open; last run <time>, <outcome>`, or `the advisor is off`. Its shape is checked by `advisor_gap` first.
+    The proposals read returns past proposals after the open ones, each with its `state`: only open ones count."""
+    state = advisor["state"]
+    if state.get("enabled") is not True:
+        return "the advisor is off"
+    proposals = [r for r in _rows(advisor["proposals"], "advisor.proposals") if r.get("state", "open") == "open"]
+    run = state.get("last_run")
+    if run is None:
+        last = "no run yet"
+    elif isinstance(run, dict):
+        # advisor.state.get passes the run's row through: its time is `ended_at`; an outcome is a value such as
+        # `nothing_to_propose`, written as words the way the Advisor tab writes it.
+        outcome = str(run.get("outcome") or "no outcome recorded").replace("_", " ")
+        at = f" {when(run['ended_at'])}" if run.get("ended_at") else " (time not recorded)"
+        last = f"last run{at}, {outcome}"
+    else:
+        raise ValueError("'advisor.state.last_run' must be null or a map (the last run's row)")
+    if not proposals:
+        return f"none open; {last}"
+    ages = [a for a in (r.get("age_seconds") for r in proposals)
+            if isinstance(a, (int, float)) and not isinstance(a, bool)]
+    oldest = ""
+    if ages:
+        delta = timedelta(seconds=max(ages))
+        oldest = ", the oldest " + (f"{round(delta.total_seconds() / 86400)} days" if delta >= timedelta(hours=48)
+                                    else age(delta))
+    return f"{len(proposals)} open{oldest}; {last}"
+
+
+SCORECARD_HEADLINE = {"planner": ("Planner", "first_time_ship", "first-time SHIP"),
+                      "verifier": ("Verifier", "settled_share", "settled")}
+SCORECARD_STALE = timedelta(days=1)
+
+
+def _share(value: object) -> str:
+    """A share as the read gives it (0 to 1) written as a percentage; any other value as it comes."""
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return f"{value * 100:.0f}%" if 0 <= value <= 1 else f"{value:g}"
+    return str(value)
+
+
+def measure_words(entry: object, label: str, people: bool) -> str:
+    """One measure as a phrase: its figure (people's beside it for the planner), or why it has none."""
+    if not isinstance(entry, dict):
+        return f"{label} not read"
+    if entry.get("unreadable"):
+        return f"{label} unreadable ({entry.get('reason') or 'no reason given'})"
+    if entry.get("not_applicable"):
+        return f"{label} not applicable ({entry.get('reason') or 'no reason given'})"
+    text = f"{label} {_share(entry.get('value'))}"
+    if people and "people" in entry:
+        text += f" (people's {_share(entry['people'])})"
+    return text
+
+
+def scorecard_line(card: dict, now: datetime) -> str:
+    """One role's scorecard in one line: `Planner: first-time SHIP 80% (people's 65%); flagged: rework_rounds`.
+    Older than a day it is said to be not current, so a stale figure is never read as today's."""
+    template = str(card.get("template") or "")
+    title, key, label = SCORECARD_HEADLINE.get(template, (template.capitalize() or "Role", None, None))
+    measures = card.get("measures") if isinstance(card.get("measures"), dict) else {}
+    roles = card.get("roles")
+    who = f"{title} ({', '.join(map(str, roles))})" if isinstance(roles, list) and roles else title
+    if key and key in measures:
+        head = measure_words(measures[key], label, template == "planner")
+    else:
+        head = f"{label or 'headline'} not read"
+    flagged = sorted(n for n, m in measures.items() if isinstance(m, dict) and m.get("flag"))
+    line = f"{who}: {head}"
+    if flagged:
+        line += "; flagged: " + ", ".join(flagged)
+    if not card.get("computed_at"):
+        return line + "; not current (no computed time)"
+    computed = parse_ts(card["computed_at"])
+    if now - computed > SCORECARD_STALE:
+        line += f"; not current (computed {age(now - computed)} ago)"
+    return line
+
+
+def scorecard_lines(rows: object, now: datetime) -> list[str]:
+    return [scorecard_line(r, now) for r in _rows(rows, "role_scorecards")]
+
+
 def sections(snapshot: dict, cfg: dict, now: datetime) -> tuple[list[str], list[str], list[tuple]]:
     """The board lines and unread lines (never trimmed) and the trimmable sections, in priority
     order: the reader needs incidents and decisions first, merges and the open-PR list last. A section is
@@ -535,6 +752,10 @@ def sections(snapshot: dict, cfg: dict, now: datetime) -> tuple[list[str], list[
         if bound and source not in snapshot and source not in named:
             unread.append(f"{source}: not in the snapshot; not read")
             named.add(source)
+    gap = advisor_gap(snapshot["advisor"]) if "advisor" in snapshot and "advisor" not in named else None
+    if gap:
+        unread.append(f"advisor: {gap}")
+        named.add("advisor")
 
     cards = snapshot.get("cards", [])
     by_id = {c["id"]: c for c in cards}
@@ -591,6 +812,19 @@ def sections(snapshot: dict, cfg: dict, now: datetime) -> tuple[list[str], list[
     if "questions" in snapshot and "questions" not in named:
         mine, count = question_parts(snapshot["questions"], now, when)
         out.append(("Open questions you may answer", mine, count))
+    # What waits on a person, the programmes and the rulings read the platform, not the tracker, so a workspace
+    # with no tracker gets them too. Each renders only when read.
+    if "waiting" in snapshot and "waiting" not in named:
+        out.append(("Waiting, by level", waiting_lines(snapshot["waiting"], now)))
+    if "programmes" in snapshot and "programmes" not in named:
+        out.append(("Programmes", programme_lines(snapshot["programmes"])))
+    if "rulings" in snapshot and "rulings" not in named:
+        out.append(("Newest rulings", ruling_lines(snapshot["rulings"], when)))
+    if "advisor" in snapshot and "advisor" not in named:
+        out.append(("Advisor", [advisor_line(snapshot["advisor"], when)]))
+    # A factory with no scorecards gives no line (and no "none"); a failed read is under Not read.
+    if snapshot.get("role_scorecards") and "role_scorecards" not in named:
+        out.append(("Role scorecards", scorecard_lines(snapshot["role_scorecards"], now)))
 
     # A holder the snapshot names under Not read is unknown, which is not "nobody": omit the clause.
     holders_read = "holders" not in named
@@ -759,10 +993,169 @@ def render(snapshot: dict, cfg: dict, now: datetime | None = None) -> str:
     return text
 
 
+# --- the check-in (factory-without-architect group 8, rendered here by ruling Q3 A) ---------------
+
+RECOMMENDED = "(recommended)"
+# The kinds the check-in takes an answer to in the conversation; every other kind is given as its page (ruling Q2 A).
+CHECKIN_ANSWERS = {"question": "a letter, and a reason if you like", "task": "done or cannot, with a note"}
+
+
+def recommended_letter(question: dict) -> str | None:
+    """The raiser's recommendation (ruling Q1 A): the option whose text says "(recommended)", else the question's
+    ``default_letter``, else none."""
+    for o in question.get("options") or []:
+        if isinstance(o, dict) and RECOMMENDED in str(o.get("text", "")).lower():
+            return str(o.get("letter"))
+    letter = question.get("default_letter")
+    return str(letter) if letter else None
+
+
+def option_lines(question: dict) -> list[str]:
+    """`A) <text>` per option, the recommended one first and marked."""
+    options = [o for o in question.get("options") or [] if isinstance(o, dict) and o.get("letter")]
+    if not options:
+        return ["options not read"]
+    best = recommended_letter(question)
+    options.sort(key=lambda o: (str(o["letter"]) != best, str(o["letter"])))
+    out = []
+    for o in options:
+        text = str(o.get("text", ""))
+        if str(o["letter"]) == best and RECOMMENDED not in text.lower():
+            text = f"{text} {RECOMMENDED}"
+        out.append(f"{o['letter']}) {text}")
+    return out
+
+
+def page_url(base: object, path: str) -> str:
+    if not isinstance(base, str) or not base.startswith(("https://", "http://")):
+        raise ValueError("'platform_url' must be the portal address (PLATFORM_URL) to give a page")
+    return base.rstrip("/") + "/" + path.lstrip("/")
+
+
+def checkin_item(n: int, row: dict, questions: dict, base: object, now: datetime, when) -> list[str]:
+    """One item of the check-in: its head line, then what answers it. A question shows its options (the
+    recommendation first) and a task its instructions; both take an answer here. Every other kind is given as its
+    page, or named where it is answered in the portal, and never answered in the conversation."""
+    kind = kind_name(row.get("kind"))
+    tail = [f"{row.get('level') or row.get('waits_on') or 'no'} level"]
+    opened = _opened(row, now)
+    if opened is not None:
+        tail.append(f"open {age(opened)}")
+    if row.get("due_at"):
+        tail.append(f"due {when(row['due_at'])}")
+    if row.get("overdue") is True:
+        tail.append("overdue")
+    head = " ".join(x for x in (kind, item_ref(row), str(row.get("title") or "")) if x)
+    out = [f"{n}. {head} — {', '.join(tail)}"]
+    answer = row.get("answer") if isinstance(row.get("answer"), dict) else {}
+    if kind == "question":
+        out.extend(f"   {line}" for line in option_lines(questions.get(str(row.get("id")), {})))
+    elif kind == "task":
+        if row.get("instructions"):
+            out.append(f"   {row['instructions']}")
+        if row.get("detail"):
+            out.append(f"   reopened: {row['detail']}")
+        if answer.get("action"):  # the item names its own closing action: `approval.step.answer` or `approval.task.answer`
+            out.append(f"   closes with: {answer['action']}")
+    elif row.get("detail"):  # a secret's use
+        out.append(f"   {row['detail']}")
+    if kind in CHECKIN_ANSWERS:
+        out.append(f"   answer: {CHECKIN_ANSWERS[kind]}")
+    elif answer.get("how") == "page" and answer.get("path"):
+        out.append(f"   page: {page_url(base, str(answer['path']))}")
+    else:
+        pr = row.get("pr") or {}
+        where = f"{pr['repo']}#{pr['number']}" if isinstance(pr, dict) and pr.get("repo") else ""
+        card = (row.get("card") or {}).get("key") if isinstance(row.get("card"), dict) else None
+        named = " on ".join(x for x in (where, card) if x)
+        out.append("   answered in the portal" + (f": {named}" if named else "") + "; not here")
+    return out
+
+
+def readback_lines(answered: object, waiting_ids: set[str] | None) -> list[str]:
+    """What the person answered this session, as the platform confirmed it: a question is answered only when the
+    action's result says answered with that letter and a fresh read no longer lists it; a task only when the result
+    carries its outcome and the fresh read no longer lists it (``waiting_ids`` None: no fresh read, so nothing is
+    confirmed). A refusal is given in the platform's words."""
+    out = []
+    for a in _rows(answered, "answered"):
+        kind = kind_name(a.get("kind"))
+        still = waiting_ids is None or str(a.get("id")) in waiting_ids
+        result = a.get("result") if isinstance(a.get("result"), dict) else {}
+        if kind == "question":
+            name = " ".join(x for x in (a.get("card"), a.get("label")) if x) or "the question"
+            if a.get("refused"):
+                out.append(f"refused: {a['refused']}; {name} is still open")
+            elif result.get("changed") is False and result.get("already_answered"):
+                out.append(f"{name} already answered {result['already_answered']}; yours is kept as a comment only")
+            elif result.get("status") == "answered" and result.get("answer") == a.get("letter") and not still:
+                reason = f", reason kept: {a['reason']}" if a.get("reason") else ""
+                out.append(f"Answered {a.get('letter')} on {name}{reason}")
+            else:
+                out.append(f"{name}: not confirmed answered")
+        elif kind == "task":
+            name = f"task {a.get('title') or a.get('id')}"
+            if a.get("refused"):
+                out.append(f"refused: {a['refused']}; {name} is still open")
+            elif result.get("status") == a.get("outcome") and a.get("outcome") in ("done", "cannot") and not still:
+                out.append(f"Closed {name}: {a['outcome']}" + (f", note: {a['note']}" if a.get("note") else ""))
+            else:
+                out.append(f"{name}: not confirmed closed")
+        else:
+            raise ValueError(f"the check-in answers a question or a task, not {kind!r}")
+    return out
+
+
+def render_checkin(snapshot: dict, cfg: dict, now: datetime | None = None) -> str:
+    """The check-in's list (`list` kind `waiting` for the settled factory, oldest first) and its read-back. With the
+    people queue switched off for the workspace it says so and lists the questions alone; a waiting read that failed
+    otherwise lists nothing. Nothing waiting says so, naming the factory."""
+    now = now or parse_ts(snapshot["generated_at"])
+    tz = zone(cfg)
+    when = lambda v: stamp(parse_ts(v), tz, now)  # noqa: E731
+    factory = snapshot.get("factory")
+    out = factory_lines(factory)
+    unread = {e.get("source"): e.get("reason", "not read") for e in snapshot.get("unread", []) if isinstance(e, dict)}
+    questions = {str(q.get("id")): q for q in _rows(snapshot.get("questions", []), "questions")}
+    reads = []
+    if snapshot.get("people_queue") == "off":
+        out.append("The people queue is not switched on for this workspace, so only questions were read.")
+        if "questions" in unread or "questions" not in snapshot:
+            out.append(f"questions could not be read ({unread.get('questions') or 'not in the snapshot'}); nothing is listed.")
+            rows = None
+        else:
+            rows = [{**q, "kind": "question", "level": q.get("answer_role"),
+                     "title": f"{q.get('label', '')}: {q.get('question', '')}".strip(": ")}
+                    for q in sorted(questions.values(), key=lambda q: q.get("opened_at") or "")]
+            reads.append("list kind questions")
+            if not rows:
+                out.append("No question is waiting on you.")
+    elif "waiting" in unread or "waiting" not in snapshot:
+        out.append(f"what waits on you could not be read ({unread.get('waiting') or 'not in the snapshot'}); "
+                   "nothing is listed.")
+        rows = None
+    else:
+        rows = sorted(_rows(snapshot["waiting"], "waiting"), key=lambda r: (r.get("opened_at") or "", str(r.get("id", ""))))
+        reads.append("list kind waiting")
+        if any(r.get("kind") == "question" for r in rows):
+            reads.append("list kind questions")
+        if not rows:
+            out.append(f"Nothing waits on you in {factory['name']}.")
+    for n, row in enumerate(rows or [], 1):
+        out.extend(checkin_item(n, row, questions, snapshot.get("platform_url"), now, when))
+    if snapshot.get("answered"):
+        out.append("Read back:")
+        fresh = None if rows is None else {str(r.get("id")) for r in rows}
+        out.extend(f"- {line}" for line in readback_lines(snapshot["answered"], fresh))
+    out.append(f"({', '.join(reads + [stamp(now, tz, now)])})")
+    return "\n".join(out) + "\n"
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("command", choices=("render", "flow"),
-                    help="render: the report; flow: the short answer on the factory's flow health and incidents")
+    ap.add_argument("command", choices=("render", "flow", "checkin"),
+                    help="render: the report; flow: the short answer on the factory's flow health and incidents; "
+                         "checkin: what waits on the person, and the read-back of their answers")
     ap.add_argument("--snapshot", help="snapshot JSON file (default: stdin); its optional 'settings' overlay the defaults")
     ap.add_argument("--now", help="ISO time to report at (default: the snapshot's generated_at)")
     args = ap.parse_args(argv)
@@ -770,7 +1163,8 @@ def main(argv: list[str] | None = None) -> int:
     now = parse_ts(args.now) if args.now else None
     try:
         cfg = config_from(snapshot)
-        sys.stdout.write(render_flow(snapshot, cfg, now) if args.command == "flow" else render(snapshot, cfg, now))
+        renderer = {"flow": render_flow, "checkin": render_checkin}.get(args.command, render)
+        sys.stdout.write(renderer(snapshot, cfg, now))
     except (KeyError, ValueError) as exc:
         print(f"status: {exc}", file=sys.stderr)
         return 2

@@ -2,7 +2,8 @@
 
 The front door handles this route itself; there is no sub-skill. Settle the factory first (§1 of
 `SKILL.md`) and open the answer with its factory line. A question here is one open decision on a
-card of that factory. Opening, reopening or raising a question is not a route of this door.
+card of that factory. Opening, reopening or raising a question is not a route of this door. The
+check-in (`references/check-in.md`) covers questions too, beside everything else that waits on the person.
 
 ## List
 

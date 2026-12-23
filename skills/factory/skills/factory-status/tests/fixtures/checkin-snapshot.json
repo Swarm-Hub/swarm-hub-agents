@@ -1,0 +1,36 @@
+{
+  "generated_at": "2026-10-10T13:45:00Z",
+  "factory": {"name": "web", "workspace": "acme", "source": "repository"},
+  "platform_url": "https://portal.example.com/",
+  "waiting": [
+    {"kind": "question", "id": "c4d8e2a6-1f3b-4a5c-9e7d-2b6f0a8c4e19", "title": "Q2: Split now, or after the billing work lands?",
+     "card": {"key": "ACME-105", "title": "Split the API into two services?"}, "pr": null, "level": "member",
+     "opened_at": "2026-10-08T09:15:00Z", "due_at": "2026-10-11T09:15:00Z", "overdue": false, "may_answer": true,
+     "answer": {"how": "action", "action": "work_item.decision.answer", "input": {"decision": "c4d8e2a6-1f3b-4a5c-9e7d-2b6f0a8c4e19"}}},
+    {"kind": "step", "id": "7a2e9c41-5b3d-4e8f-a1c6-0d9b2f4e8a13", "title": "Rotate the deploy key",
+     "card": {"key": "ACME-106", "title": "Password reset emails"}, "pr": null, "level": "lead",
+     "opened_at": "2026-10-09T13:45:00Z", "due_at": "2026-10-10T09:00:00Z", "overdue": true, "may_answer": true,
+     "answer": {"how": "action", "action": "approval.step.answer", "input": {"stepId": "7a2e9c41-5b3d-4e8f-a1c6-0d9b2f4e8a13"}},
+     "detail": "the check still finds the old key"},
+    {"kind": "approval", "id": "3c9e1b5d-7f2a-4d8c-a0e6-4b1f9d3a7c62", "title": "Raise the spend cap to $500",
+     "card": null, "pr": null, "level": "admin", "opened_at": "2026-10-10T08:00:00Z", "due_at": null, "overdue": false,
+     "may_answer": true, "answer": {"how": "page", "path": "/approvals/3c9e1b5d-7f2a-4d8c-a0e6-4b1f9d3a7c62",
+                                    "action": "approval.request.answer"}},
+    {"kind": "merge_gate", "id": "8d0f2a6c-4e1b-4c7d-b3a9-5c2e0f8b4d17", "title": "Merge acme/web#311",
+     "card": {"key": "ACME-106", "title": "Password reset emails"}, "pr": {"repo": "acme/web", "number": 311},
+     "level": "owner", "opened_at": "2026-10-10T10:00:00Z", "due_at": null, "overdue": false, "may_answer": true,
+     "answer": {"how": "action", "action": "work_item.gate.close", "input": {"gate": "8d0f2a6c-4e1b-4c7d-b3a9-5c2e0f8b4d17"}}},
+    {"kind": "secret", "id": "1e5b9d3f-6a0c-4e2b-8f4d-7a3c1e5b9d08", "title": "Secret: SENTRY_DSN", "card": null, "pr": null,
+     "level": "admin", "opened_at": "2026-10-10T12:00:00Z", "due_at": "2026-10-17T12:00:00Z", "overdue": false,
+     "may_answer": true, "answer": {"how": "page", "path": "/secrets/request/1e5b9d3f-6a0c-4e2b-8f4d-7a3c1e5b9d08"},
+     "detail": "the error tracker's upload"}
+  ],
+  "questions": [
+    {"id": "c4d8e2a6-1f3b-4a5c-9e7d-2b6f0a8c4e19", "label": "Q2", "card": {"key": "ACME-105", "title": "Split the API into two services?"},
+     "question": "Split now, or after the billing work lands?", "answer_role": "member",
+     "options": [{"letter": "A", "text": "Split now"}, {"letter": "B", "text": "After the billing work (recommended)"},
+                 {"letter": "C", "text": "Never"}],
+     "default_letter": "A", "opened_at": "2026-10-08T09:15:00Z", "due_at": "2026-10-11T09:15:00Z"}
+  ],
+  "unread": []
+}
